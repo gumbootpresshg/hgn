@@ -20,7 +20,7 @@ const subcategoriesByCategory: Record<string, string[]> = {
   Sports: ["Local Sports", "Hockey", "Fishing", "Outdoor Recreation"],
   Opinion: ["Editorials", "On the Record", "Letters to the Editor", "Columns", "Guest Opinion"],
   Letters: ["Letters to the Editor", "Community Letters"],
-  Community: ["Community", "Arts & Culture", "Events", "Island Life"],
+  Community: ["Community", "Arts & Culture", "Events", "Island Life", "Looking Back"],
   Business: ["Business", "Real Estate", "Tourism", "Jobs"],
   Events: ["Events", "Community Calendar"],
   Obituaries: ["Obituaries", "In Memoriam", "Celebration of Life"],

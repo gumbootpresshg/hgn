@@ -51,6 +51,7 @@ export const defaultNavigation: SiteNavEntry[] = [
   { id: "community", label: "Community", enabled: true, visibility: "public", children: [
     { id: "events", label: "Events", href: "/events", enabled: true, visibility: "public" },
     { id: "island-lens", label: "Island Lens", href: "/island-lens", enabled: true, visibility: "public" },
+    { id: "looking-back", label: "Looking Back", href: "/looking-back", enabled: true, visibility: "public" },
     { id: "games", label: "Games", href: "/games", enabled: true, visibility: "public" },
     { id: "contests", label: "Contests", href: "/contests", enabled: true, visibility: "public" },
     { id: "election", label: "Election Guide", href: "/election", enabled: true, visibility: "public" },
@@ -73,7 +74,7 @@ export const defaultNavigation: SiteNavEntry[] = [
 export const defaultSections: SiteSectionConfig[] = [
   ["news","News","/news"], ["opinion","Opinion","/opinion"], ["sports","Sports","/sports"], ["events","Events","/events"],
   ["marketplace","Marketplace","/marketplace"], ["obituaries","Obituaries","/obituaries"],
-  ["island-lens","Island Lens","/island-lens"], ["games","Games","/games"], ["contests","Contests","/contests"], ["archives","Archives","/digital-paper"], ["weather","Weather","/weather"],
+  ["island-lens","Island Lens","/island-lens"], ["looking-back","Looking Back","/looking-back"], ["games","Games","/games"], ["contests","Contests","/contests"], ["archives","Archives","/digital-paper"], ["weather","Weather","/weather"],
 ].map(([id,label,route]) => ({ id, label, route, enabled: true, visibility: "public" as Visibility, includeInApp: true, includeOnHomepage: true }))
 
 
@@ -87,6 +88,7 @@ export const defaultFooter: SiteFooterConfig = {
     ]},
     { id: "community", title: "Community", enabled: true, links: [
       { id: "events", label: "Events", href: "/events", enabled: true },
+      { id: "looking-back", label: "Looking Back", href: "/looking-back", enabled: true },
       { id: "notices", label: "Notices", href: "/notices", enabled: true },
       { id: "games", label: "Games", href: "/games", enabled: true },
       { id: "contests", label: "Contests", href: "/contests", enabled: true },
@@ -122,17 +124,21 @@ function addNewGamesLinks(navigation: SiteNavEntry[], sections: SiteSectionConfi
       return { ...entry, children }
     }
     if (entry.id !== "community") return entry
+    if (!children.some((child) => child.id === "looking-back")) children.splice(2, 0, { id: "looking-back", label: "Looking Back", href: "/looking-back", enabled: true, visibility: "public" as Visibility })
     if (!children.some((child) => child.id === "games")) children.push({ id: "games", label: "Games", href: "/games", enabled: true, visibility: "public" as Visibility })
     if (!children.some((child) => child.id === "contests")) children.push({ id: "contests", label: "Contests", href: "/contests", enabled: true, visibility: "public" as Visibility })
     if (!children.some((child) => child.id === "bc-election-2026")) children.push({ id: "bc-election-2026", label: "B.C. Election Results", href: "/bc-election-2026", enabled: true, visibility: "public" as Visibility })
     return { ...entry, children }
   })
-  const nextSections = sections.some((section) => section.id === "contests")
-    ? sections
-    : [...sections, { id: "contests", label: "Contests", route: "/contests", enabled: true, visibility: "public" as Visibility, includeInApp: true, includeOnHomepage: true }]
+  const nextSections = sections
+    .concat(sections.some((section) => section.id === "contests") ? [] : [{ id: "contests", label: "Contests", route: "/contests", enabled: true, visibility: "public" as Visibility, includeInApp: true, includeOnHomepage: true }])
+    .concat(sections.some((section) => section.id === "looking-back") ? [] : [{ id: "looking-back", label: "Looking Back", route: "/looking-back", enabled: true, visibility: "public" as Visibility, includeInApp: true, includeOnHomepage: true }])
   const groups = footer.groups.map((group) => {
-    if (group.id !== "community" || group.links.some((link) => link.id === "contests")) return group
-    return { ...group, links: [...group.links, { id: "contests", label: "Contests", href: "/contests", enabled: true }] }
+    if (group.id !== "community") return group
+    const links = [...group.links]
+    if (!links.some((link) => link.id === "looking-back")) links.splice(1, 0, { id: "looking-back", label: "Looking Back", href: "/looking-back", enabled: true })
+    if (!links.some((link) => link.id === "contests")) links.push({ id: "contests", label: "Contests", href: "/contests", enabled: true })
+    return { ...group, links }
   })
   return { nav, nextSections, footer: { ...footer, groups } }
 }
