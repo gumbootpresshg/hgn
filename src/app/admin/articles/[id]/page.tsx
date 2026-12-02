@@ -13,7 +13,7 @@ import { notifyIndexNow } from "@/lib/indexnow-notify";
 type Article = Record<string, any>;
 
 const categories = ["News", "Sports", "Opinion", "Letters", "Community", "Business", "Events", "Obituaries", "Visitor Info"];
-const statuses = ["draft", "submitted", "published", "archived"];
+const statuses = ["draft", "submitted", "scheduled", "published", "archived"];
 
 const subcategoriesByCategory: Record<string, string[]> = {
   News: ["Local News", "Council", "Education", "Health", "Environment", "Public Safety"],
@@ -149,7 +149,7 @@ export default function ArticleEditorPage() {
   const [article, setArticle] = useState<Article>(blankArticle);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
-  const [saveAction, setSaveAction] = useState<"save" | "publish" | null>(null);
+  const [saveAction, setSaveAction] = useState<"save" | "publish" | "schedule" | null>(null);
   const [isDirty, setIsDirty] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [draftRecovered, setDraftRecovered] = useState(false);
@@ -367,7 +367,7 @@ export default function ArticleEditorPage() {
 
   async function save(nextStatus?: string) {
     setSaving(true);
-    setSaveAction(nextStatus === "published" ? "publish" : "save");
+    setSaveAction(nextStatus === "published" ? "publish" : nextStatus === "scheduled" ? "schedule" : "save");
     setMessage("");
 
     const title = String(article.title || "").trim();
@@ -380,6 +380,12 @@ export default function ArticleEditorPage() {
 
     const saveVersion = editVersionRef.current;
     const status = nextStatus || article.status || "draft";
+    if (status === "scheduled" && (!article.published_at || !Number.isFinite(Date.parse(article.published_at)) || Date.parse(article.published_at) <= Date.now())) {
+      setMessage("Choose a future publication date and time before scheduling this article.");
+      setSaving(false);
+      setSaveAction(null);
+      return;
+    }
     if (status === "published" && !article.image_url && !window.confirm("This story has no lead image. Publish without one? You can cancel and upload a photo first.")) {
       setSaving(false);
       setSaveAction(null);
@@ -441,10 +447,11 @@ export default function ArticleEditorPage() {
       editorial_updated_at: editorialUpdatedAt,
       front_page_photo: !!article.front_page_photo,
       status,
+      ...(status === "scheduled" ? { scheduled_for: article.published_at } : article.scheduled_for ? { scheduled_for: null } : {}),
       featured: !!article.featured,
       front_page_main: !!article.front_page_main,
       sort_order: Number(article.sort_order || 0),
-      published_at: status === "published" ? (article.published_at || new Date().toISOString()) : article.published_at,
+      published_at: status === "published" ? (article.status === "scheduled" || (article.published_at && Date.parse(article.published_at) > Date.now()) ? now : (article.published_at || now)) : article.published_at,
     };
 
     let savedId = id;
@@ -476,7 +483,7 @@ export default function ArticleEditorPage() {
       }
       const savedAt = new Date();
       const changedWhileSaving = editVersionRef.current !== saveVersion;
-      setMessage(status === "published" ? "Article published successfully." : "Article saved successfully.");
+      setMessage(status === "published" ? "Article published successfully." : status === "scheduled" ? "Article scheduled. It will be published by the automatic check at or after the selected time." : "Article saved successfully.");
       if (!changedWhileSaving) {
         setArticle((prev) => ({ ...prev, ...payload }));
         setIsDirty(false);
@@ -517,6 +524,7 @@ export default function ArticleEditorPage() {
             {!isNew && article.slug && <Link href={previewUrl} target="_blank" className="hgn-btn-dark">Open public page</Link>}
             <button onClick={() => setPreview((v) => !v)} className="hgn-btn-dark">{preview ? "Hide preview" : "Preview"}</button>
             <button onClick={() => save("draft")} disabled={saving} className="hgn-btn-primary">{saving && saveAction === "save" ? "Saving…" : "Save draft"}</button>
+            <button onClick={() => save("scheduled")} disabled={saving} className="hgn-btn-dark">{saving && saveAction === "schedule" ? "Scheduling…" : "Schedule"}</button>
             <button onClick={() => save("published")} disabled={saving} className="hgn-btn-primary">{saving && saveAction === "publish" ? "Publishing…" : "Publish"}</button>
           </div>
           <div className="text-xs font-bold uppercase tracking-[0.08em]">
@@ -647,6 +655,7 @@ export default function ArticleEditorPage() {
               Published date
               <span className="ml-2 text-xs font-normal text-slate-500">{newsroomTimezone}</span>
               <input type="datetime-local" value={toNewsroomDateTimeInput(article.published_at, newsroomTimezone)} onChange={(e) => update("published_at", fromNewsroomDateTimeInput(e.target.value, newsroomTimezone))} />
+              <span className="mt-1 block text-xs font-normal text-slate-500">To schedule, choose a future time here, then click Schedule. The automatic check runs every 15 minutes.</span>
             </label>
             <label>
               Editorial update date <span className="text-xs font-normal text-slate-500">(meaningful changes only)</span>
@@ -743,6 +752,7 @@ export default function ArticleEditorPage() {
 
           <div className="hgn-card grid gap-3 p-5">
             <button onClick={() => save()} disabled={saving} className="hgn-btn-primary">{saving && saveAction === "save" ? "Saving…" : "Save changes"}</button>
+            <button onClick={() => save("scheduled")} disabled={saving} className="hgn-btn-dark">{saving && saveAction === "schedule" ? "Scheduling…" : "Schedule article"}</button>
             <button onClick={() => save("published")} disabled={saving} className="hgn-btn-primary">{saving && saveAction === "publish" ? "Publishing…" : "Publish now"}</button>
             <button onClick={deleteArticle} className="hgn-btn-dark">Delete article</button>
           </div>

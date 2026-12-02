@@ -4,27 +4,44 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase"
 
+type ArticleView = "draft" | "published" | "scheduled" | "all"
+const pageSize = 50
+
 export default function AdminArticlesPage() {
   const [articles, setArticles] = useState<any[]>([])
   const [message, setMessage] = useState("")
-
-  async function load() {
-    const { data, error } = await supabase
-      .from("articles")
-      .select("*")
-      .order("is_featured", { ascending: false })
-      .order("featured", { ascending: false })
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false })
-      .limit(200)
-
-    if (error) setMessage(error.message)
-    else setArticles(data || [])
-  }
+  const [view, setView] = useState<ArticleView>("draft")
+  const [page, setPage] = useState(0)
+  const [total, setTotal] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
-    load()
-  }, [])
+    let current = true
+    async function load() {
+      setLoading(true)
+      setMessage("")
+      setArticles([])
+      let query = supabase.from("articles").select("*", { count: "exact" })
+      if (view !== "all") query = query.eq("status", view)
+      const { data, error, count } = await query
+        .order("updated_at", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(page * pageSize, (page + 1) * pageSize - 1)
+      if (!current) return
+      if (error) { setArticles([]); setTotal(0); setMessage(error.message) }
+      else { setArticles(data || []); setTotal(count || 0) }
+      setLoading(false)
+    }
+    void load()
+    return () => { current = false }
+  }, [view, page, refresh])
+
+  function selectView(next: ArticleView) {
+    setPage(0)
+    setView(next)
+  }
 
   async function toggleFeatured(article: any) {
     const currentlyFeatured = Boolean(article.is_featured || article.featured)
@@ -43,7 +60,7 @@ export default function AdminArticlesPage() {
       setMessage(error.message)
     } else {
       setMessage(!currentlyFeatured ? "Article featured." : "Article unfeatured.")
-      await load()
+      setRefresh((value) => value + 1)
     }
   }
 
@@ -68,6 +85,12 @@ export default function AdminArticlesPage() {
             Add Article
           </Link>
 
+          {([['draft', 'Drafts'], ['published', 'Published'], ['scheduled', 'Scheduled'], ['all', 'All articles']] as const).map(([value, label]) => (
+            <button key={value} type="button" onClick={() => selectView(value)} aria-pressed={view === value} className={`rounded-full border px-5 py-3 text-sm font-black uppercase tracking-wide ${view === value ? "border-hgnBlue bg-hgnBlue text-white" : "border-slate-300 bg-white text-slate-900"}`}>
+              {label}
+            </button>
+          ))}
+
           <Link
             href="/admin/content"
             className="rounded-full border px-5 py-3 text-sm font-black uppercase tracking-wide"
@@ -79,7 +102,15 @@ export default function AdminArticlesPage() {
 
       {message ? <p className="rounded-2xl bg-slate-50 p-4 text-sm">{message}</p> : null}
 
+      <div>
+        <h2 className="text-2xl font-black">{view === "draft" ? "Drafts" : view === "published" ? "Published articles" : view === "scheduled" ? "Scheduled articles" : "All articles"}</h2>
+        {view === "scheduled" ? <p className="mt-2 text-sm text-slate-600">Articles scheduled in the editor appear here until the automatic publishing check runs at or after their scheduled time.</p> : null}
+        {!loading ? <p className="mt-1 text-sm text-slate-600">{total} {total === 1 ? "article" : "articles"}</p> : null}
+      </div>
+
       <section className="grid gap-4">
+        {loading ? <p className="rounded-2xl border bg-white p-5 text-slate-600">Loading articles…</p> : null}
+        {!loading && !articles.length && !message ? <p className="rounded-2xl border bg-white p-5 text-slate-600">No articles in this view.</p> : null}
         {articles.map((article) => {
           const featured = Boolean(article.is_featured || article.featured)
 
@@ -88,7 +119,7 @@ export default function AdminArticlesPage() {
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-xs font-black uppercase tracking-[0.18em] text-hgnBlue">
-                    {featured ? "Featured" : article.status || "Article"}
+                    {article.status || "Article"}{featured ? " · Featured" : ""}
                   </p>
                   <h2 className="mt-2 text-xl font-black">{article.title}</h2>
                   <p className="mt-1 text-sm text-slate-600">
@@ -96,6 +127,7 @@ export default function AdminArticlesPage() {
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
+                  {article.status === "scheduled" ? <p className="mt-2 text-sm font-semibold text-slate-700">{article.scheduled_for && Number.isFinite(Date.parse(article.scheduled_for)) ? `Scheduled: ${new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Vancouver" }).format(new Date(article.scheduled_for))} Pacific` : "Not queued for automatic publishing — open and schedule this article."}</p> : null}
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -106,7 +138,7 @@ export default function AdminArticlesPage() {
                     Edit
                   </Link>
 
-                  {article.slug ? (
+                  {article.slug && article.status === "published" ? (
                     <Link
                       href={`/articles/${article.slug}`}
                       className="rounded-full border px-4 py-2 text-xs font-black uppercase tracking-wide"
@@ -131,6 +163,7 @@ export default function AdminArticlesPage() {
           )
         })}
       </section>
+      {total > pageSize ? <nav aria-label="Article pages" className="flex items-center gap-3"><button type="button" disabled={page === 0 || loading} onClick={() => setPage((value) => value - 1)} className="rounded-full border px-4 py-2 text-sm font-bold disabled:opacity-40">Previous</button><span className="text-sm text-slate-600">Page {page + 1} of {Math.ceil(total / pageSize)}</span><button type="button" disabled={(page + 1) * pageSize >= total || loading} onClick={() => setPage((value) => value + 1)} className="rounded-full border px-4 py-2 text-sm font-bold disabled:opacity-40">Next</button></nav> : null}
     </main>
   )
 }
