@@ -66,7 +66,7 @@ export default async function LettersPage() {
   }))
 
   const articleLetters = ((articleLettersRes.data || []) as ArticleLetter[])
-    .filter((item) => !directLetters.some((letter) => letter.title === (item.title || "Letter to the Editor")))
+    .filter((item) => !item.title || item.title.trim().toLowerCase() === "letter to the editor" || !directLetters.some((letter) => letter.title === item.title))
     .map((item) => ({
       id: `article-${item.id}`,
       title: item.title || "Letter to the Editor",

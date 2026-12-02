@@ -370,7 +370,8 @@ export default function ArticleEditorPage() {
     setSaveAction(nextStatus === "published" ? "publish" : nextStatus === "scheduled" ? "schedule" : "save");
     setMessage("");
 
-    const title = String(article.title || "").trim();
+    const letterArticle = [article.category, article.section, article.subcategory].some((value) => ["letters", "letters to the editor"].includes(String(value || "").trim().toLowerCase()));
+    const title = String(article.title || "").trim() || (letterArticle ? "Letter to the Editor" : "");
     if (!title) {
       setMessage("Title is required.");
       setSaving(false);
@@ -543,7 +544,7 @@ export default function ArticleEditorPage() {
         <section className="grid content-start gap-5">
           <div className="hgn-card space-y-4 p-5">
             <label className="block">
-              <span className="block">Headline</span>
+              <span className="block">Headline {[article.category, article.section, article.subcategory].some((value) => ["letters", "letters to the editor"].includes(String(value || "").trim().toLowerCase())) ? "(optional for letters)" : ""}</span>
               <input className="mt-1" value={article.title || ""} onChange={(e) => update("title", e.target.value)} onBlur={() => !article.slug && update("slug", slugify(article.title || ""))} />
               <p className={`mt-1 text-xs ${String(article.title || "").length > 65 ? "font-semibold text-amber-700" : "text-slate-500"}`}>{String(article.title || "").length} characters · aim for 65 or fewer when practical; keep the meaningful words first.</p>
             </label>

@@ -32,6 +32,7 @@ export default function NewArticlePage() {
 
   const subcategoryOptions = useMemo(() => subcategoriesBySection[section] || [], [section]);
   const showColumnSelector = section === "Opinion" && subcategory === "Columns";
+  const isLetter = section === "Opinion" && subcategory === "Letters to the Editor";
 
   function slugify(value: string) {
     return value
@@ -56,7 +57,7 @@ export default function NewArticlePage() {
 
   async function createArticle(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!title.trim()) {
+    if (!title.trim() && !isLetter) {
       setMessage("Please enter a title.");
       return;
     }
@@ -64,7 +65,8 @@ export default function NewArticlePage() {
     setMessage("");
     try {
       const now = new Date().toISOString();
-      const baseSlug = slugify(title) || `article-${Date.now()}`;
+      const savedTitle = title.trim() || "Letter to the Editor";
+      const baseSlug = slugify(savedTitle) || `article-${Date.now()}`;
       const slug = `${baseSlug}-${Date.now().toString().slice(-5)}`;
       const selectedColumnName = showColumnSelector ? columnName : "";
       const selectedWriter = authors.find((writer) => writer.id === writerId);
@@ -72,7 +74,7 @@ export default function NewArticlePage() {
       const { data, error } = await supabase
         .from("articles")
         .insert({
-          title: title.trim(),
+          title: savedTitle,
           slug,
           section,
           category: section,
@@ -122,11 +124,11 @@ export default function NewArticlePage() {
         )}
         <form onSubmit={createArticle} className="mt-6 space-y-4">
           <label className="block">
-            <span className="text-sm font-semibold">Title *</span>
+            <span className="text-sm font-semibold">Title {isLetter ? "(optional for letters)" : "*"}</span>
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              required
+              required={!isLetter}
               placeholder="Article title"
               className="mt-2 w-full rounded-2xl border px-4 py-3"
             />
