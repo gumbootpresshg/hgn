@@ -93,7 +93,7 @@ export default function AdminMembersPage() {
       <section className="rounded-3xl border bg-white p-8 shadow-sm">
         <p className="text-sm font-semibold tracking-[0.18em] text-hgnBlue">Admin</p>
         <h1 className="mt-3 text-4xl font-black tracking-tight">Members</h1>
-        <p className="mt-3 text-slate-600">Add users, verify members, assign account types, badges and delete member profiles.</p>
+        <p className="mt-3 text-slate-600">Add profiles, verify members, assign account types, badges and delete member profiles. Publisher access is controlled separately in the trusted staff registry; changing a profile does not grant publisher access.</p>
       </section>
 
       <form onSubmit={createMember} className="space-y-4 rounded-3xl border bg-white p-6 shadow-sm">
@@ -105,7 +105,6 @@ export default function AdminMembersPage() {
             <option value="free_individual">Free Individual</option>
             <option value="paid_individual">Paid Individual Member</option>
             <option value="business_organization">Business / Organization</option>
-            <option value="admin">Admin / Publisher</option>
           </select>
         </div>
         <label className="flex items-center gap-2 text-sm font-bold">
@@ -148,12 +147,6 @@ export default function AdminMembersPage() {
                 </button>
                 <button onClick={() => updateMember(member.id, { account_type: "business_organization", verified_plus: true })} className="rounded-full bg-hgnBlue px-4 py-2 text-xs font-black uppercase tracking-wide text-white">
                   Business
-                </button>
-                <button onClick={() => updateMember(member.id, { account_type: "admin", is_admin: true, can_access_publisher_tools: true, admin_role: "publisher" })} className="rounded-full bg-emerald-700 px-4 py-2 text-xs font-black uppercase tracking-wide text-white">
-                  Make Admin
-                </button>
-                <button onClick={() => updateMember(member.id, { is_admin: false, can_access_publisher_tools: false, admin_role: null, account_type: "free_individual" })} className="rounded-full border px-4 py-2 text-xs font-black uppercase tracking-wide">
-                  Remove Admin
                 </button>
                 <button onClick={() => deleteMember(member.id)} className="rounded-full bg-red-600 px-4 py-2 text-xs font-black uppercase tracking-wide text-white">
                   Delete

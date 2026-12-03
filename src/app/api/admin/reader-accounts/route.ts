@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
     // Historical profile policies may let users edit role fields. Never rely on
     // those fields alone to expose the Auth directory. This allowlist is set by
     // the server, and the address must be verified in Supabase Auth.
-    const allowedEmail = (process.env.HGN_READER_ACCOUNTS_ADMIN_EMAIL || "publisher@haidagwaiinews.com").trim().toLowerCase()
+    const allowedEmail = (process.env.HGN_READER_ACCOUNTS_ADMIN_EMAIL || "brzostowski@gmail.com").trim().toLowerCase()
     if (!access.user.email_confirmed_at || String(access.user.email || "").trim().toLowerCase() !== allowedEmail) {
       return NextResponse.json({ error: "Sign in with the verified publisher account to view reader signups." }, { status: 403, headers: { "Cache-Control": "no-store" } })
     }

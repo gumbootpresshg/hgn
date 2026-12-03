@@ -48,26 +48,12 @@ export default function AdminGate({ children }: AdminGateProps) {
         return
       }
 
-      const { data: profile, error } = await withTimeout(
-        supabase
-          .from("hgn_profiles")
-          .select("account_type,is_admin,can_access_publisher_tools")
-          .eq("user_id", user.id)
-          .maybeSingle(),
-        ACCESS_TIMEOUT_MS
-      )
+      const { data: allowed, error } = await withTimeout(supabase.rpc("hgn_is_trusted_staff"), ACCESS_TIMEOUT_MS)
 
       if (!mountedRef.current || checkId !== checkIdRef.current) return
       if (error) throw error
 
-      const allowed = Boolean(
-        profile?.is_admin ||
-        profile?.can_access_publisher_tools ||
-        profile?.account_type === "admin" ||
-        profile?.account_type === "publisher" ||
-        profile?.account_type === "editor"
-      )
-      setState(allowed ? "allowed" : "denied")
+      setState(allowed === true ? "allowed" : "denied")
     } catch (error) {
       console.warn("Publisher access check failed", error)
       if (mountedRef.current && checkId === checkIdRef.current) setState("error")

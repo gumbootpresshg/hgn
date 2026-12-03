@@ -1,8 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
+import { hasPublisherAccess } from "@/lib/server/publisher-access";
 import type { NextRequest } from "next/server";
 import { utmUrl } from "@/lib/newsletters/utm";
 
-const allowed = new Set(["admin","administrator","publisher","editor","newsroom","super_admin","superadmin"]);
 
 export function serviceClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -21,10 +21,9 @@ export async function requirePublisher(req: NextRequest) {
   const userRes = await fetch(`${url.replace(/\/$/,"")}/auth/v1/user`, { headers: { apikey: anon, Authorization: `Bearer ${token}` }, cache: "no-store" });
   const user = await userRes.json().catch(() => null);
   if (!userRes.ok || !user?.id) return { ok: false as const, status: 401, error: "Your session could not be verified." };
+  const authClient = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } });
+  if (!(await hasPublisherAccess(authClient, user))) return { ok: false as const, status: 403, error: "Publisher access required." };
   const db = serviceClient();
-  const { data } = await db.from("hgn_profiles").select("account_type,is_admin,can_access_publisher_tools,admin_role").eq("user_id", user.id).limit(10);
-  const ok = (data || []).some((x:any) => x.is_admin === true || x.can_access_publisher_tools === true || allowed.has(String(x.account_type || "").toLowerCase()) || allowed.has(String(x.admin_role || "").toLowerCase()));
-  if (!ok) return { ok: false as const, status: 403, error: "Publisher access required." };
   return { ok: true as const, user, db };
 }
 

@@ -51,46 +51,28 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: authMessage }, { status: 401 });
   }
 
-  const user = authPayload;
-
-  // Read the same authenticated profile row that the client-side AdminGate uses.
-  // This keeps RLS and the live user session in the permission path, instead of
-  // trying to infer access from a separate service-role lookup.
-  const profileParams = new URLSearchParams({
-    select: "account_type,is_admin,can_access_publisher_tools,admin_role",
-    user_id: `eq.${user.id}`,
-    limit: "5",
-  });
-
-  let profileResponse: Response;
+  // Check the trusted server-managed registry, not reader-editable profile fields.
+  let permissionResponse: Response;
   try {
-    profileResponse = await fetch(`${baseUrl}/rest/v1/hgn_profiles?${profileParams.toString()}`, {
-      method: "GET",
+    permissionResponse = await fetch(`${baseUrl}/rest/v1/rpc/hgn_is_trusted_staff`, {
+      method: "POST",
       headers: {
         apikey: anonKey,
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
+        "Content-Type": "application/json",
       },
+      body: "{}",
       cache: "no-store",
     });
   } catch {
     return NextResponse.json({ error: "Unable to verify newsroom permissions. Please try again." }, { status: 503 });
   }
 
-  const profileRows = await profileResponse.json().catch(() => []);
-  const normalized = (value: unknown) => typeof value === "string" ? value.trim().toLowerCase() : "";
-  const allowedRoles = new Set(["admin", "administrator", "publisher", "editor", "newsroom", "super_admin", "superadmin"]);
-  const canUpload = profileResponse.ok && Array.isArray(profileRows) && profileRows.some((row: Record<string, unknown>) =>
-    row?.is_admin === true ||
-    row?.can_access_publisher_tools === true ||
-    allowedRoles.has(normalized(row?.account_type)) ||
-    allowedRoles.has(normalized(row?.admin_role))
-  );
+  const canUpload = permissionResponse.ok && await permissionResponse.json().catch(() => false) === true;
 
   if (!canUpload) {
-    const detail = profileResponse.ok
-      ? "Your account is signed in but its HGN profile does not currently contain administrator or publisher permission."
-      : "HGN could not read your signed-in profile permissions.";
+    const detail = permissionResponse.ok ? "Your account does not have trusted publisher access." : "HGN could not verify your publisher permissions.";
     return NextResponse.json({ error: detail }, { status: 403 });
   }
 

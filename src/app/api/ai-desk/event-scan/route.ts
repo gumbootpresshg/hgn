@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
+import { hasPublisherAccess } from "@/lib/server/publisher-access"
 import { loadDiscoverySettings, normalizeDiscoverySettings, runAutomaticEventDiscovery, saveDiscoverySettings } from "@/lib/server/ai-event-discovery"
 
 export const maxDuration = 60
-
-const allowed = new Set(["admin", "publisher", "editor"])
 
 async function clients(req: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -16,8 +15,7 @@ async function clients(req: NextRequest) {
   const auth = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } })
   const { data: { user } } = await auth.auth.getUser(token)
   if (!user) throw new Error("Session could not be verified.")
-  const { data: profiles } = await auth.from("hgn_profiles").select("account_type,admin_role,is_admin,can_access_publisher_tools").eq("user_id", user.id)
-  if (!(profiles || []).some((x: any) => x.is_admin || x.can_access_publisher_tools || allowed.has(String(x.account_type || "").toLowerCase()) || allowed.has(String(x.admin_role || "").toLowerCase()))) {
+  if (!(await hasPublisherAccess(auth, user))) {
     throw new Error("Publisher or editor access required.")
   }
   return { db: createClient(url, service, { auth: { persistSession: false } }), user }

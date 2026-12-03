@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase"
-import { accountTypes } from "@/lib/account-types"
 
 export default function AccountProfilePage() {
   const [user, setUser] = useState<any>(null)
@@ -27,17 +26,17 @@ export default function AccountProfilePage() {
 
     const form = new FormData(event.currentTarget)
     const payload = {
-      user_id: user.id,
-      email: user.email,
       display_name: String(form.get("display_name") || ""),
-      account_type: String(form.get("account_type") || "free_individual"),
       phone: String(form.get("phone") || ""),
       community: String(form.get("community") || ""),
       newsletter_opt_in: form.get("newsletter_opt_in") === "on",
       updated_at: new Date().toISOString(),
     }
 
-    const { data, error } = await supabase.from("hgn_profiles").upsert(payload, { onConflict: "user_id" }).select().single()
+    const operation = profile
+      ? supabase.from("hgn_profiles").update(payload).eq("user_id", user.id)
+      : supabase.from("hgn_profiles").insert({ ...payload, user_id: user.id, email: user.email, account_type: "free_individual" })
+    const { data, error } = await operation.select().single()
     if (error) setMessage(error.message)
     else {
       setProfile(data)
@@ -56,9 +55,7 @@ export default function AccountProfilePage() {
 
       <form onSubmit={save} className="space-y-4 rounded-3xl border bg-white p-6 shadow-sm">
         <input name="display_name" defaultValue={profile?.display_name || ""} placeholder="Display name" className="w-full rounded-2xl border px-4 py-3" />
-        <select name="account_type" defaultValue={profile?.account_type || "free_individual"} className="w-full rounded-2xl border px-4 py-3">
-          {accountTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
-        </select>
+        <p className="text-sm text-slate-600">Account type: {String(profile?.account_type || "free_individual").replaceAll("_", " ")}. Contact HGN for account or membership changes.</p>
         <input name="phone" defaultValue={profile?.phone || ""} placeholder="Phone" className="w-full rounded-2xl border px-4 py-3" />
         <input name="community" defaultValue={profile?.community || ""} placeholder="Community" className="w-full rounded-2xl border px-4 py-3" />
         <label className="flex items-center gap-2 text-sm font-bold">
