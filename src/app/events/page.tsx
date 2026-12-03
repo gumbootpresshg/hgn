@@ -79,10 +79,11 @@ export default async function EventsPage({
           <div><p className="text-[11px] font-black uppercase tracking-[0.18em] text-hgnBlue">Make plans</p><h2 className="mt-1 font-serif text-3xl font-bold text-stone-950">On this week</h2></div>
           <Link href="/submit-event" className="text-sm font-bold text-hgnRed hover:underline">Have something happening? Add it →</Link>
         </div>
-        {thisWeek.length ? <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">{thisWeek.map((event: any) => <a key={event.id} href={`#event-${event.id}`} className="rounded-2xl border border-white bg-white p-4 shadow-sm transition hover:border-hgnRed"><p className="text-xs font-black uppercase tracking-wide text-hgnRed">{formatEventDateRange(event)}</p><h3 className="mt-2 font-serif text-xl font-bold leading-tight">{event.title}</h3><p className="mt-2 text-sm text-stone-600">{[event.is_all_day ? "All day" : event.start_time, event.location || event.community].filter(Boolean).join(" · ")}</p></a>)}</div> : <p className="mt-4 text-sm text-stone-600">No events are published for the next seven days yet.</p>}
+        {thisWeek.length ? <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">{thisWeek.map((event: any) => <Link key={event.id} href={`/events/${encodeURIComponent(event.id)}`} className="rounded-2xl border border-white bg-white p-4 shadow-sm transition hover:border-hgnRed"><p className="text-xs font-black uppercase tracking-wide text-hgnRed">{formatEventDateRange(event)}</p><h3 className="mt-2 font-serif text-xl font-bold leading-tight">{event.title}</h3><p className="mt-2 text-sm text-stone-600">{[event.is_all_day ? "All day" : event.start_time, event.location || event.community].filter(Boolean).join(" · ")}</p></Link>)}</div> : <p className="mt-4 text-sm text-stone-600">No events are published for the next seven days yet.</p>}
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_250px]">
+      <div className="flex flex-col gap-8">
+      <section id="event-calendar" className="order-2 grid scroll-mt-24 gap-6 xl:grid-cols-[minmax(0,1fr)_250px]">
         <div className="rounded-3xl border bg-white p-4 shadow-sm sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
             <div>
@@ -114,9 +115,9 @@ export default async function EventsPage({
                       </div>
                       <div className="mt-2 space-y-1">
                         {dayEvents.slice(0, 3).map((event: any) => (
-                          <a key={event.id} href={`#event-${event.id}`} className="block rounded-lg bg-[#edf5f7] px-2 py-1.5 text-left text-[11px] font-bold leading-[1.2] text-[#143d59] transition hover:bg-hgnBlue hover:text-white">
+                          <Link key={event.id} href={`/events/${encodeURIComponent(event.id)}`} className="block rounded-lg bg-[#edf5f7] px-2 py-1.5 text-left text-[11px] font-bold leading-[1.2] text-[#143d59] transition hover:bg-hgnBlue hover:text-white">
                             <span className="mr-1 text-hgnRed">{event.is_all_day ? "All day" : event.start_time || ""}</span><span className="block line-clamp-2">{event.title}</span>
-                          </a>
+                          </Link>
                         ))}
                         {dayEvents.length > 3 ? <p className="text-[11px] font-bold text-slate-400">+{dayEvents.length - 3} more</p> : null}
                       </div>
@@ -146,7 +147,7 @@ export default async function EventsPage({
             <p className="text-xs font-black uppercase tracking-[0.18em] text-hgnBlue">HGN Events</p>
             <h2 className="mt-2 text-2xl font-black">Got an event?</h2>
             <p className="mt-3 text-sm leading-6 text-slate-300">
-              Submit community events for editor review. Approved events appear on the calendar and list.
+              Signed-in readers may post after an automatic safety check. Guest submissions are reviewed by HGN before they appear.
             </p>
             <Link href="/submit-event" className="mt-5 inline-flex rounded-full bg-white px-5 py-3 text-sm font-bold text-slate-950">
               Submit Event
@@ -155,12 +156,14 @@ export default async function EventsPage({
         </aside>
       </section>
 
-      <section>
+      <section className="order-1">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-sm font-semibold tracking-[0.18em] text-hgnBlue">Event List</p>
-            <h2 className="text-3xl font-black">{events.length} event{events.length === 1 ? "" : "s"} this month</h2>
+            <h2 className="text-3xl font-black">{formatMonthTitle(selectedMonth)} events</h2>
+            <p className="mt-1 text-sm text-slate-600">{events.length} event{events.length === 1 ? "" : "s"}{selectedCommunity ? ` · ${selectedCommunity}` : ""}</p>
           </div>
+          <div className="flex flex-wrap gap-2"><Link href={`/events?month=${previous}${selectedCommunity ? `&community=${encodeURIComponent(selectedCommunity)}` : ""}`} className="rounded-full border bg-white px-4 py-2 text-sm font-bold">← Previous month</Link><Link href={`/events?month=${next}${selectedCommunity ? `&community=${encodeURIComponent(selectedCommunity)}` : ""}`} className="rounded-full border bg-white px-4 py-2 text-sm font-bold">Next month →</Link><a href="#event-calendar" className="rounded-full border bg-white px-4 py-2 text-sm font-bold">Calendar & filters ↓</a></div>
         </div>
 
         {events.length === 0 ? (
@@ -168,29 +171,28 @@ export default async function EventsPage({
         ) : (
           <div className="grid gap-5 md:grid-cols-2">
             {events.map((event: any) => (
-              <article id={`event-${event.id}`} key={event.id} className="scroll-mt-28 rounded-3xl border bg-white p-6 shadow-sm">
+              <article id={`event-${event.id}`} key={event.id} className="scroll-mt-28 rounded-3xl border bg-white shadow-sm">
+                <Link href={`/events/${encodeURIComponent(event.id)}`} className="block rounded-3xl p-6 hover:border-hgnBlue focus-visible:outline focus-visible:outline-2 focus-visible:outline-hgnBlue">
                 <div className="flex flex-wrap gap-2">
                   <span className="rounded-full bg-hgnBlue/10 px-3 py-1 text-xs font-black text-hgnBlue">{formatEventDateRange(event)}</span>
                   {event.community ? <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600">{event.community}</span> : null}
                   {event.category ? <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600">{event.category}</span> : null}
                 </div>
 
-                {event.image_url ? <img src={event.image_url} alt="" className="mt-4 h-48 w-full rounded-2xl object-cover" /> : null}
+                {event.image_url ? <img src={event.image_url} alt="" className="mt-4 h-48 w-full rounded-2xl bg-slate-100 object-contain" /> : null}
                 <h3 className="mt-4 text-2xl font-black">{event.title}</h3>
                 <p className="mt-2 text-sm font-semibold text-slate-500">
                   {[event.is_all_day ? "All day" : event.start_time, !event.is_all_day && event.end_time ? `to ${event.end_time}` : null, event.location].filter(Boolean).join(" · ")}
                 </p>
-                {event.description ? <p className="mt-3 text-sm leading-7 text-slate-600">{event.description}</p> : null}
-
-                <div className="mt-5 flex flex-wrap gap-2">
-                  {event.website ? <a href={event.website} target="_blank" rel="noreferrer" className="rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-wide">Website</a> : null}
-                  {event.contact_email ? <a href={`mailto:${event.contact_email}`} className="rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-wide">Contact</a> : null}
-                </div>
+                {event.description ? <p className="mt-3 line-clamp-3 text-sm leading-7 text-slate-600">{event.description}</p> : null}
+                <span className="mt-4 inline-block text-sm font-bold text-hgnBlue">View event details →</span>
+                </Link>
               </article>
             ))}
           </div>
         )}
       </section>
+      </div>
     </main>
   )
 }

@@ -63,7 +63,7 @@ export default function SubmitEventPage() {
         imageUrl = await uploadEventPhoto(photo)
       }
 
-      const { error } = await supabase.from("event_submissions").insert({
+      const submission = {
         user_id: user?.id || null,
         title,
         description,
@@ -80,7 +80,20 @@ export default function SubmitEventPage() {
         image_url: imageUrl,
         status: "pending",
         updated_at: new Date().toISOString(),
-      })
+      }
+
+      if (user) {
+        const { data: session } = await supabase.auth.getSession()
+        if (!session.session?.access_token) throw new Error("Please sign in again before submitting your event.")
+        const response = await fetch("/api/events/submit", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.session.access_token}` }, body: JSON.stringify(submission) })
+        const result = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(result.error || "Could not submit event.")
+        setMessage(result.status === "published" ? "Your event has been published." : "Your event has been submitted for HGN review.")
+        formElement.reset()
+        setAllDay(false)
+        return
+      }
+      const { error } = await supabase.from("event_submissions").insert(submission)
 
       if (error) {
         setMessage(error.message)
@@ -103,7 +116,8 @@ export default function SubmitEventPage() {
       <section className="rounded-3xl border bg-white p-8 shadow-sm">
         <p className="text-sm font-semibold tracking-[0.18em] text-hgnBlue">Community Events</p>
         <h1 className="mt-3 text-4xl font-black tracking-tight">Submit an Event</h1>
-        <p className="mt-3 text-slate-600">Submit a community event for HGN review. Multi-day events, all-day events, times, and photos are supported.</p>
+        <p className="mt-3 text-slate-600">Share your community event, including multi-day events and event posters.</p>
+        <p className="mt-3 rounded-xl bg-blue-50 p-4 text-sm leading-6 text-slate-700">{user ? "Signed-in events can appear right away after an automatic safety check. If the check needs a closer look or is unavailable, HGN will review your event before it appears." : "Events submitted without signing in must be approved by HGN before they appear. Sign in for automatic safety review and possible immediate posting."}</p>
         {!user ? (
           <p className="mt-3 text-sm text-slate-500">
             Signing in lets you manage your submissions later. <Link href="/login" className="font-bold text-hgnBlue">Sign in</Link>
