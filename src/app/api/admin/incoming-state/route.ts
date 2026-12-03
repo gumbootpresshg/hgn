@@ -89,11 +89,8 @@ export async function POST(req: NextRequest) {
     }));
     let { error } = await db.from("hgn_incoming_queue_state").upsert(modernRows, { onConflict: "source_table,source_id" });
 
-    // Safe fallback for an installation that has deployed code before its SQL migration.
     if (error?.code === "42703") {
-      const legacyRows = modernRows.map(({ workflow_stage: _stage, started_at: _started, completed_at: _completed, ...row }) => row);
-      const legacyResult = await db.from("hgn_incoming_queue_state").upsert(legacyRows, { onConflict: "source_table,source_id" });
-      error = legacyResult.error;
+      return NextResponse.json({ error: "The inbox workflow database update is required before this action can be saved. Contact HGN support." }, { status: 503 });
     }
     if (error) throw error;
     return NextResponse.json({ ok: true, count: modernRows.length, workflow_stage, queue_state });

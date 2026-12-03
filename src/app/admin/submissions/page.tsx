@@ -77,6 +77,7 @@ export default function AdminSubmissionsPage() {
     if (actionName === "delete" && !window.confirm(`Move ${targets.length === 1 ? "this submission" : `${targets.length} submissions`} to Trash? The source record remains recoverable.`)) return
     setWorking(true)
     setMessage("")
+    try {
     const response = await fetch("/api/admin/incoming-state", {
       method: "POST",
       headers: { ...(await authHeaders()), "Content-Type": "application/json" },
@@ -87,7 +88,10 @@ export default function AdminSubmissionsPage() {
     else {
       setSelected(new Set())
       await load()
+      const labels: Record<string, string> = { start: "Moved to In progress.", complete: "Marked done.", return_new: "Returned to New.", archive: "Moved to Archive.", delete: "Moved to Trash.", restore: "Restored to New." }
+      setMessage(labels[actionName] || "Saved.")
     }
+    } catch { setMessage("Could not reach the server. Please try again.") }
     setWorking(false)
   }
 
@@ -126,7 +130,8 @@ export default function AdminSubmissionsPage() {
       return { ...item, _queueState: state?.queue_state || "active", _workflowStage: stageFor(item, state, now) }
     }).sort((a, b) => rowTime(b) - rowTime(a))
     setItems(deduped)
-    if (stateResult?.body.migration_required) setMessage("Run the new intake workflow SQL once to save New, In progress and Completed states.")
+    if (!stateResult?.response.ok) setMessage("Could not load inbox workflow states. Please sign in again or contact HGN support.")
+    else if (stateResult?.body.migration_required) setMessage("Run the new intake workflow SQL once to save New, In progress and Completed states.")
     else if (softErrors.length) setMessage(`Loaded available queues. ${softErrors.length} optional source${softErrors.length === 1 ? "" : "s"} could not be read.`)
     setLoading(false)
   }
@@ -142,7 +147,7 @@ export default function AdminSubmissionsPage() {
     <section className="rounded-3xl border bg-white p-6 shadow-sm sm:p-8">
       <p className="text-sm font-semibold uppercase tracking-[.2em] text-hgnBlue">Incoming</p>
       <h1 className="mt-3 font-serif text-5xl font-bold text-hgnNavy">Submissions</h1>
-      <p className="mt-3 max-w-3xl text-slate-600">The New queue is only the last 30 days of unfinished reader submissions. Older records stay available in Older backlog rather than inflating today’s count.</p>
+      <p className="mt-3 max-w-3xl text-slate-600">The New queue shows the last 30 days of unfinished submissions. Older items remain in Older backlog. Marking an item in progress or done organizes this inbox; it does not approve or publish the submission.</p>
       <div className="mt-6 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label="New" value={counts.new} emphasis />
         <Stat label="In progress" value={counts.in_progress} />
@@ -162,7 +167,7 @@ export default function AdminSubmissionsPage() {
         <button onClick={() => void load()} className="ml-auto rounded-full bg-slate-950 px-4 py-2 text-sm font-bold text-white">Refresh</button>
       </div>
       {visible.length ? <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl bg-slate-50 p-3">
-        <label className="mr-2 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={visible.every(item => selected.has(itemKey(item)))} onChange={event => setSelected(event.target.checked ? new Set(visible.map(itemKey)) : new Set())} /> Select all in view</label>
+        <label className="mr-2 inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-sm font-semibold"><input type="checkbox" className="!h-4 !w-4 shrink-0" checked={visible.every(item => selected.has(itemKey(item)))} onChange={event => setSelected(event.target.checked ? new Set(visible.map(itemKey)) : new Set())} /> Select all in view</label>
         {selectedItems.length ? <span className="text-sm text-slate-500">{selectedItems.length} selected</span> : null}
         <Actions stage={view} disabled={working || !selectedItems.length} onAction={name => void action(name, selectedItems)} />
       </div> : null}
@@ -175,7 +180,7 @@ export default function AdminSubmissionsPage() {
       {visible.map(item => <article key={itemKey(item)} className="rounded-2xl border bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-start gap-3">
-            <input aria-label="Select submission" type="checkbox" className="mt-1" checked={selected.has(itemKey(item))} onChange={event => setSelected(current => { const next = new Set(current); event.target.checked ? next.add(itemKey(item)) : next.delete(itemKey(item)); return next })} />
+            <input aria-label={`Select ${titleFor(item)}`} type="checkbox" className="mt-1 !h-4 !w-4 shrink-0" checked={selected.has(itemKey(item))} onChange={event => setSelected(current => { const next = new Set(current); event.target.checked ? next.add(itemKey(item)) : next.delete(itemKey(item)); return next })} />
             <div>
               <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-slate-600">{item._sourceLabel}</span><Status stage={item._workflowStage || "backlog"} /></div>
               <h2 className="mt-3 text-xl font-bold">{titleFor(item)}</h2>
@@ -183,11 +188,11 @@ export default function AdminSubmissionsPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href={item._workspaceHref} className="rounded-full bg-hgnBlue px-4 py-2 text-sm font-bold text-white">Review</Link>
+            {item._workspaceHref !== "/admin/submissions" ? <Link href={item._workspaceHref} className="rounded-full bg-hgnBlue px-4 py-2 text-sm font-bold text-white">{item._submissionType === "account_signup" ? "View reader accounts" : item._submissionType === "newsletter_signup" ? "View subscribers" : "Open workspace"}</Link> : null}
             <Actions stage={item._workflowStage || "backlog"} disabled={working} onAction={name => void action(name, [item])} />
           </div>
         </div>
-        {bodyFor(item) ? <p className="mt-4 line-clamp-4 whitespace-pre-wrap text-sm leading-6 text-slate-700">{bodyFor(item)}</p> : null}
+        {bodyFor(item) ? <details className="mt-4 text-sm text-slate-700"><summary className="cursor-pointer font-bold text-hgnBlue">View submission details</summary><p className="mt-2 whitespace-pre-wrap leading-6">{bodyFor(item)}</p></details> : null}
         {(item.photo_url || item.image_url) ? <a href={item.photo_url || item.image_url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-bold underline">View submitted image →</a> : null}
       </article>)}
     </section>
@@ -195,8 +200,8 @@ export default function AdminSubmissionsPage() {
 }
 
 function Actions({ stage, disabled, onAction }: { stage: WorkflowStage, disabled: boolean, onAction: (action: "start" | "complete" | "return_new" | "archive" | "delete" | "restore") => void }) {
-  if (stage === "new" || stage === "backlog") return <><button disabled={disabled} onClick={() => onAction("start")} className="rounded-full bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-40">Start</button><button disabled={disabled} onClick={() => onAction("archive")} className="rounded-full bg-slate-200 px-4 py-2 text-sm font-semibold disabled:opacity-40">Archive</button><button disabled={disabled} onClick={() => onAction("delete")} className="rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 disabled:opacity-40">Trash</button></>
-  if (stage === "in_progress") return <><button disabled={disabled} onClick={() => onAction("complete")} className="rounded-full bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Complete</button><button disabled={disabled} onClick={() => onAction("return_new")} className="rounded-full bg-slate-200 px-4 py-2 text-sm font-semibold disabled:opacity-40">Return to new</button></>
+  if (stage === "new" || stage === "backlog") return <><button disabled={disabled} onClick={() => onAction("start")} className="rounded-full bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-40">Mark in progress</button><button disabled={disabled} onClick={() => onAction("complete")} className="rounded-full bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Mark done</button><button disabled={disabled} onClick={() => onAction("archive")} className="rounded-full bg-slate-200 px-4 py-2 text-sm font-semibold disabled:opacity-40">Archive</button><button disabled={disabled} onClick={() => onAction("delete")} className="rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 disabled:opacity-40">Trash</button></>
+  if (stage === "in_progress") return <><button disabled={disabled} onClick={() => onAction("complete")} className="rounded-full bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Mark done</button><button disabled={disabled} onClick={() => onAction("return_new")} className="rounded-full bg-slate-200 px-4 py-2 text-sm font-semibold disabled:opacity-40">Return to new</button></>
   if (stage === "done") return <><button disabled={disabled} onClick={() => onAction("return_new")} className="rounded-full bg-slate-200 px-4 py-2 text-sm font-semibold disabled:opacity-40">Reopen</button><button disabled={disabled} onClick={() => onAction("archive")} className="rounded-full bg-slate-200 px-4 py-2 text-sm font-semibold disabled:opacity-40">Archive</button></>
   return <button disabled={disabled} onClick={() => onAction("restore")} className="rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Restore to new</button>
 }
@@ -222,8 +227,10 @@ function classifyInboxKind(item: AnyItem): QueueItem["_kind"] {
 }
 function normalizeMarketplaceItem(item: AnyItem) { return { title: item.title || item.name || item.item_title, message: item.description || item.body || item.details || item.message, sender_name: item.seller_name || item.contact_name || item.name || item.sender_name, sender_email: item.seller_email || item.contact_email || item.email || item.sender_email, status: item.status || "pending" } }
 function inboxWorkspace(type: string, row: AnyItem) {
+  if (type === "account_signup") return "/admin/reader-accounts"
+  if (type === "newsletter_signup") return "/admin/subscribers"
   if (type.includes("letter")) return "/admin/letters"
-  if (type.includes("event")) return row.id ? `/admin/events/${row.id}` : "/admin/events"
+  if (type.includes("event")) return row.payload?.source_table === "event_submissions" && row.payload?.source_id ? `/admin/events/${encodeURIComponent(String(row.payload.source_id))}` : "/admin/events"
   if (type.includes("correction")) return "/admin/trust"
   if (type.includes("obituary")) return "/admin/obituaries"
   if (type.includes("visitor") || type.includes("guide")) return "/admin/visitor-guide"
