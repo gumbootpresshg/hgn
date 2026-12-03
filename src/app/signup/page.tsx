@@ -51,13 +51,12 @@ export default function SignupPage() {
       })
 
       if (error) {
-        setMessage(error.message)
+        setMessage(/failed to fetch|network/i.test(error.message) ? "We couldn't reach the account service. The request may have gone through, so check your email or try signing in before submitting again." : error.message)
         return
       }
 
-      let confirmationSent = false
-      if (data.user) {
-        await ensureHgnProfile({
+      if (data.user && (data.user.identities?.length || data.session)) {
+        try { await ensureHgnProfile({
           ...data.user,
           email,
         })
@@ -74,6 +73,9 @@ export default function SignupPage() {
             },
             { onConflict: "user_id" }
           )
+        } catch {
+          // The Auth account is the source of truth even if profile setup fails.
+        }
 
         // Account creation used to finish silently. Record a reviewable item and
         // send the publisher alert after Supabase has created the actual user.
@@ -89,26 +91,15 @@ export default function SignupPage() {
           // The account is already created; the server-side inbox remains best-effort.
         }
 
-        try {
-          const confirmation = await fetch("/api/auth/resend-confirmation", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password }),
-          })
-          const confirmationResult = await confirmation.json().catch(() => ({}))
-          confirmationSent = confirmation.ok && confirmationResult.sent === true
-        } catch {
-          // The user can use the resend option on the sign-in page if needed.
-        }
       }
 
       if (data.session) {
         router.push("/account")
       } else {
-        setMessage(confirmationSent
-          ? "Account created. Check your email for the secure confirmation link, then sign in."
-          : "Account created, but we could not send the confirmation email. Try signing in below to resend it, or contact HGN for help.")
+        setMessage("Thanks for signing up! If an account can be created with this email, check your inbox (and spam folder) for a verification link. Once verified, you can sign in. If you already have an account, try signing in instead.")
       }
+    } catch {
+      setMessage("We couldn't reach the account service. The request may have gone through, so check your email or try signing in before submitting again.")
     } finally {
       setSaving(false)
     }

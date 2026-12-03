@@ -37,6 +37,7 @@ export const adminTools: AdminTool[] = [
   { href: "/admin/subscribers", label: "Newsletter Subscribers", description: "Review newsletter subscriber records and preferences.", group: "Audience", roles: ["publisher", "editor"], keywords: ["email", "audience", "preferences"] },
   { href: "/admin/analytics", label: "Audience & Ad Intelligence", description: "See real reader activity, article reads, newsletter conversions and advertising performance.", group: "Audience", roles: ["publisher", "editor", "sales"], keywords: ["analytics", "visitors", "traffic", "articles", "advertising", "impressions", "clicks"], priority: true, mobileRelevant: true },
   { href: "/admin/members", label: "Members", description: "Manage reader accounts and access levels.", group: "Audience", roles: ["publisher"], keywords: ["accounts", "users"] },
+  { href: "/admin/reader-accounts", label: "Reader Accounts", description: "See actual signups, verification and missing profiles.", group: "Audience", roles: ["publisher"], keywords: ["signup", "accounts", "users", "confirmation"] },
 
   { href: "/admin/ads", label: "Advertising", description: "Manage public advertising creative and placements.", group: "Local Commerce", roles: ["publisher", "sales"], keywords: ["advertising", "placements", "creative"] },
   { href: "/admin/business-directory", label: "Business Directory", description: "Review and maintain public business listings.", group: "Local Commerce", roles: ["publisher", "sales", "editor"], keywords: ["directory", "listing", "business"], mobileRelevant: true },

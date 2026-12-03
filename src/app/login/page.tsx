@@ -56,13 +56,13 @@ export default function LoginPage() {
     const form = document.querySelector("form")
     const values = form ? new FormData(form) : null
     const email = String(values?.get("email") || "").trim()
-    const password = String(values?.get("password") || "")
-    if (!email || !password) { setMessage("Enter your email and password first, then choose resend confirmation."); return }
+    if (!email) { setMessage("Enter your email first, then choose resend confirmation."); return }
     setSaving(true)
     try {
-      const response = await fetch("/api/auth/resend-confirmation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) })
-      const result = await response.json().catch(() => ({}))
-      setMessage(result.sent ? "Confirmation email sent. Check your inbox and spam folder, then use the link to sign in." : "We could not resend a confirmation email. Please contact HGN for help.")
+      const { error } = await supabase.auth.resend({ type: "signup", email })
+      setMessage(error ? "We couldn't request another confirmation email right now. Please wait a little and try again, or contact HGN for help." : "If your account still needs verification, check your inbox and spam folder for a confirmation email.")
+    } catch {
+      setMessage("We couldn't reach the account service. Please try again later or contact HGN for help.")
     } finally {
       setSaving(false)
     }

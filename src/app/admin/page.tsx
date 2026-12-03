@@ -15,8 +15,9 @@ export default function AdminDashboardPage() {
   const [query, setQuery] = useState("")
   const [showAll, setShowAll] = useState(false)
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set())
-  const [incoming, setIncoming] = useState({ unread: 0, submissions: 0, members: 0, subscribers: 0 })
+  const [incoming, setIncoming] = useState({ unread: 0, submissions: 0, members: null as number | null, subscribers: 0 })
   const [latestSignups, setLatestSignups] = useState<{ members: SignupPreview[]; subscribers: SignupPreview[] }>({ members: [], subscribers: [] })
+  const [accountStatus, setAccountStatus] = useState("Loading reader accounts…")
 
   useEffect(() => {
     let active = true
@@ -36,12 +37,10 @@ export default function AdminDashboardPage() {
     let active = true
     void (async () => {
       const since = new Date(Date.now() - NEW_WINDOW_MS).toISOString()
-      const [contacts, signups, members, subscribers, latestMembers, latestSubscribers, letters, events, tips, obits] = await Promise.all([
+      const [contacts, signups, subscribers, latestSubscribers, letters, events, tips, obits] = await Promise.all([
         supabase.from("submission_inbox").select("id", { count: "exact", head: true }).eq("submission_type", "contact_message").is("archived_at", null).is("read_at", null).gte("created_at", since),
         supabase.from("submission_inbox").select("id", { count: "exact", head: true }).in("submission_type", ["account_signup", "newsletter_signup"]).eq("status", "new").gte("created_at", since),
-        supabase.from("hgn_profiles").select("id", { count: "exact", head: true }),
         supabase.from("subscribers").select("id", { count: "exact", head: true }),
-        supabase.from("hgn_profiles").select("id,display_name,email,created_at").order("created_at", { ascending: false }).limit(5),
         supabase.from("subscribers").select("id,name,email,created_at").order("created_at", { ascending: false }).limit(5),
         supabase.from("letters_to_editor").select("id", { count: "exact", head: true }).in("status", ["new", "pending", "submitted", "review"]).gte("created_at", since),
         supabase.from("event_submissions").select("id, admin_notes").in("status", ["new", "pending", "submitted", "review"]).gte("created_at", since),
@@ -52,13 +51,32 @@ export default function AdminDashboardPage() {
       // Automated AI Desk event research is intentionally excluded there, so
       // it must never inflate this count.
       const readerEvents = (events.data || []).filter((event: any) => !/^(AI Desk research promotion|Created from AI Desk item)/.test(String(event.admin_notes || ""))).length
-      if (active) setIncoming({
+      if (active) setIncoming(previous => ({
         unread: contacts.count || 0,
         submissions: (signups.count || 0) + (letters.count || 0) + readerEvents + (tips.count || 0) + (obits.count || 0),
-        members: members.count || 0,
+        members: previous.members,
         subscribers: subscribers.count || 0,
-      })
-      if (active) setLatestSignups({ members: (latestMembers.data || []) as SignupPreview[], subscribers: (latestSubscribers.data || []) as SignupPreview[] })
+      }))
+      if (active) setLatestSignups(previous => ({ ...previous, subscribers: (latestSubscribers.data || []) as SignupPreview[] }))
+    })()
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    void (async () => {
+      try {
+        const { data } = await supabase.auth.getSession()
+        if (!data.session?.access_token) throw new Error("Sign in to view reader accounts.")
+        const response = await fetch("/api/admin/reader-accounts", { headers: { Authorization: `Bearer ${data.session.access_token}` }, cache: "no-store" })
+        const result = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(result.error || "Reader accounts could not be loaded.")
+        if (active) {
+          setIncoming(previous => ({ ...previous, members: result.accounts.length }))
+          setLatestSignups(previous => ({ ...previous, members: result.accounts.slice(0, 5) }))
+          setAccountStatus(result.truncated ? "Only the first 10,000 accounts were loaded." : "No reader accounts yet.")
+        }
+      } catch (error: any) { if (active) setAccountStatus(error.message || "Reader accounts could not be loaded.") }
     })()
     return () => { active = false }
   }, [])
@@ -106,10 +124,10 @@ export default function AdminDashboardPage() {
         <div className="mt-2 flex items-end justify-between gap-4"><h2 className="font-serif text-3xl font-bold">Submissions</h2><strong className="text-4xl">{incoming.submissions}</strong></div>
         <p className="mt-2 text-sm text-slate-600">Items that need editorial or community review.</p>
       </Link>
-      <Link href="/admin/members" className="rounded-2xl border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-hgnBlue hover:shadow-md">
+      <Link href="/admin/reader-accounts" className="rounded-2xl border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-hgnBlue hover:shadow-md">
         <p className="text-xs font-black uppercase tracking-[.18em] text-hgnBlue">All reader accounts</p>
-        <div className="mt-2 flex items-end justify-between gap-4"><h2 className="font-serif text-3xl font-bold">Reader accounts</h2><strong className="text-4xl">{incoming.members}</strong></div>
-        <p className="mt-2 text-sm text-slate-600">Every HGN login, member status and account detail.</p>
+        <div className="mt-2 flex items-end justify-between gap-4"><h2 className="font-serif text-3xl font-bold">Reader accounts</h2><strong className="text-4xl">{incoming.members ?? "—"}</strong></div>
+        <p className="mt-2 text-sm text-slate-600">Signups and email verification, including accounts without profiles.</p>
       </Link>
       <Link href="/admin/subscribers" className="rounded-2xl border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-hgnBlue hover:shadow-md">
         <p className="text-xs font-black uppercase tracking-[.18em] text-hgnBlue">All newsletter signups</p>
@@ -119,7 +137,7 @@ export default function AdminDashboardPage() {
     </section>
 
     <section className="grid gap-4 lg:grid-cols-2">
-      <SignupPanel title="Latest reader accounts" href="/admin/members" empty="No reader accounts yet." rows={latestSignups.members} />
+      <SignupPanel title="Latest reader accounts" href="/admin/reader-accounts" empty={accountStatus} rows={latestSignups.members} />
       <SignupPanel title="Latest newsletter signups" href="/admin/subscribers" empty="No newsletter signups yet." rows={latestSignups.subscribers} />
     </section>
 
