@@ -1,4 +1,4 @@
-import { formatPrice, haidaGwaiiCommunities, marketplaceCategories } from "@/lib/marketplace-options"
+import { formatPrice, haidaGwaiiCommunities } from "@/lib/marketplace-options"
 import { nonNewsPageMetadata } from "@/lib/page-metadata"
 export const metadata = nonNewsPageMetadata("Marketplace", "Browse local classifieds, jobs, services and items for sale on Haida Gwaii.", "/marketplace")
 import Link from "next/link"
@@ -8,6 +8,8 @@ import {
   categoryLabel,
   isPostedToday,
   normalizedCategory,
+  normalizeCategorySlug,
+  marketplaceCategoryConfig,
   primaryPhoto,
 } from "@/lib/marketplace"
 
@@ -25,7 +27,6 @@ export default async function MarketplacePage({
   }>
 }) {
   const params = await searchParams
-  const selected = params?.category || "all"
   const q = String(params?.q || "").trim().toLowerCase()
   const town = String(params?.town || "").trim()
   const condition = String(params?.condition || "").trim()
@@ -37,9 +38,14 @@ export default async function MarketplacePage({
   ])
 
   const allListings = data || []
+  const categorySettings = (settings || []).filter((item: any) => item.setting_type === "marketplace_category")
+  const { categories, aliases } = marketplaceCategoryConfig(categorySettings)
+  const selected = aliases.get(params?.category || "") || normalizeCategorySlug(params?.category || "all") || "all"
+  const resolveCategory = (item: any) => aliases.get(String(item.category || item.listing_type || "")) || normalizedCategory(item)
+  const labels = new Map(categories.map((item) => [item.value, item.label]))
 
   const listings = allListings.filter((item: any) => {
-    const category = normalizedCategory(item)
+    const category = resolveCategory(item)
     const haystack = `${item.title || ""} ${item.description || ""} ${item.town || ""} ${item.location || ""} ${item.price || ""}`.toLowerCase()
 
     if (selected !== "all" && category !== selected) return false
@@ -57,27 +63,12 @@ export default async function MarketplacePage({
     ...configuredTowns,
     ...allListings.map((item: any) => item.town || item.location).filter(Boolean),
   ]))
-  const categorySettings = (settings || []).filter((item: any) => item.setting_type === "marketplace_category" && item.slug !== "all")
-  const settingsBySlug = new Map(categorySettings.map((item: any) => [item.slug, item]))
-  const coreCategorySlugs = new Set(marketplaceCategories.map((item) => item.value))
-  // The static list keeps the Marketplace usable if a prior settings migration
-  // missed a category. A setting can still deliberately hide or rename a category.
-  const publicCategories = [
-    ...marketplaceCategories
-      .filter((item) => settingsBySlug.get(item.value)?.is_active !== false)
-      .map((item) => {
-        const setting = settingsBySlug.get(item.value)
-        return { label: setting?.label || item.label, slug: item.value, icon: categoryIcon(item.value) }
-      }),
-    ...categorySettings
-      .filter((item: any) => item.is_active && !coreCategorySlugs.has(item.slug) && !["notices", "farm-industrial", "realty"].includes(item.slug))
-      .map((item: any) => ({ label: item.label, slug: item.slug, icon: categoryIcon(item.slug) })),
-  ]
+  const publicCategories = categories.map((item) => ({ label: item.label, slug: item.value, icon: categoryIcon(item.value) }))
   const promoted = allListings.filter((item: any) => item.is_featured).slice(0, 3)
 
   function countFor(slug: string) {
     if (slug === "all") return allListings.length
-    return allListings.filter((item: any) => normalizedCategory(item) === slug).length
+    return allListings.filter((item: any) => resolveCategory(item) === slug).length
   }
 
   const queryBase = new URLSearchParams()
@@ -176,7 +167,7 @@ export default async function MarketplacePage({
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-2xl font-black">{categoryLabel(selected)}</h2>
+              <h2 className="text-2xl font-black">{labels.get(selected) || categoryLabel(selected)}</h2>
               <p className="text-sm text-slate-500">{listings.length} listing{listings.length === 1 ? "" : "s"}</p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -194,7 +185,7 @@ export default async function MarketplacePage({
             <p className="rounded-2xl border bg-white p-6 text-slate-600">No listings found. Try clearing filters or posting the first listing in this category.</p>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {listings.map((item: any) => <ListingCard key={item.id} item={item} />)}
+              {listings.map((item: any) => <ListingCard key={item.id} item={item} category={resolveCategory(item)} label={labels.get(resolveCategory(item))} />)}
             </div>
           )}
         </section>
@@ -218,8 +209,7 @@ function FilterChip({ active, href, children }: { active: boolean; href: string;
   )
 }
 
-function ListingCard({ item }: { item: any }) {
-  const category = normalizedCategory(item)
+function ListingCard({ item, category, label }: { item: any; category: string; label?: string }) {
   const photo = primaryPhoto(item)
 
   return (
@@ -240,7 +230,7 @@ function ListingCard({ item }: { item: any }) {
         <h3 className="mt-1 line-clamp-2 text-base font-black">{item.title || "Untitled listing"}</h3>
         <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-600">{item.description || "No description provided."}</p>
         <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold text-slate-500">
-          <span>{categoryIcon(category)} {categoryLabel(category)}</span>
+          <span>{categoryIcon(category)} {label || categoryLabel(category)}</span>
           <span>•</span>
           <span>{item.town || item.location || "Haida Gwaii"}</span>
         </div>

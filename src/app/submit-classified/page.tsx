@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { haidaGwaiiCommunities, marketplaceCategories } from "@/lib/marketplace-options"
+import { marketplaceCategoryConfig } from "@/lib/marketplace"
 
 const jobCategoryKeywords = ["job", "jobs", "employment", "work", "hiring"]
 const realEstateCategoryKeywords = [
@@ -17,7 +18,6 @@ const realEstateCategoryKeywords = [
   "property",
   "properties",
   "house",
-  "home",
   "housing",
   "land",
   "apartment",
@@ -55,6 +55,7 @@ export default function SubmitClassifiedPage() {
   const [message, setMessage] = useState("")
   const [previews, setPreviews] = useState<string[]>([])
   const [category, setCategory] = useState("")
+  const [categories, setCategories] = useState(marketplaceCategories)
 
   const isJobCategory = useMemo(() => categoryMatches(category, jobCategoryKeywords), [category])
   const isRealEstateCategory = useMemo(() => categoryMatches(category, realEstateCategoryKeywords), [category])
@@ -62,6 +63,8 @@ export default function SubmitClassifiedPage() {
 
   useEffect(() => {
     async function check() {
+      const settings = await supabase.from("classified_settings").select("label,slug,is_active").eq("setting_type", "marketplace_category").order("sort_order")
+      if (!settings.error) setCategories(marketplaceCategoryConfig(settings.data || []).categories)
       const { data } = await supabase.auth.getUser()
       setUser(data.user)
 
@@ -269,7 +272,7 @@ export default function SubmitClassifiedPage() {
               className="mt-2 w-full rounded-2xl border px-4 py-3"
             >
               <option value="" disabled>Choose a category</option>
-              {marketplaceCategories.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}
+              {categories.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}
             </select>
           </label>
 

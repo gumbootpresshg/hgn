@@ -1,7 +1,7 @@
 import { formatPrice } from "@/lib/marketplace-options"
 import Link from "next/link"
 import { supabase } from "@/lib/supabase"
-import { allPhotos, categoryIcon, categoryLabel, isPostedToday, normalizedCategory } from "@/lib/marketplace"
+import { allPhotos, categoryIcon, categoryLabel, isPostedToday, normalizedCategory, marketplaceCategoryConfig } from "@/lib/marketplace"
 import MarketplaceShareActions from "@/components/MarketplaceShareActions"
 
 export const revalidate = 0
@@ -24,13 +24,16 @@ export default async function MarketplaceListingPage({ params }: { params: Promi
     )
   }
 
-  const category = normalizedCategory(item)
+  const { data: settings } = await supabase.from("classified_settings").select("label,slug,is_active").eq("setting_type", "marketplace_category").order("sort_order")
+  const { categories, aliases } = marketplaceCategoryConfig(settings || [])
+  const category = aliases.get(String(item.category || item.listing_type || "")) || normalizedCategory(item)
+  const label = categories.find((entry) => entry.value === category)?.label || categoryLabel(category)
   const photos = allPhotos(item)
 
   return (
     <main className="mx-auto max-w-6xl space-y-8 px-6 py-10">
       <Link href={`/marketplace?category=${category}`} className="text-sm font-bold text-hgnBlue">
-        ← Back to {categoryLabel(category)}
+        ← Back to {label}
       </Link>
 
       <article className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
@@ -56,7 +59,7 @@ export default async function MarketplaceListingPage({ params }: { params: Promi
 
         <section className="rounded-3xl border bg-white p-8 shadow-sm">
           <div className="flex flex-wrap gap-2">
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600">{categoryIcon(category)} {categoryLabel(category)}</span>
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600">{categoryIcon(category)} {label}</span>
             {item.is_featured ? <span className="rounded-full bg-hgnBlue/10 px-3 py-1 text-xs font-black text-hgnBlue">Featured</span> : null}
             {isPostedToday(item.created_at) ? <span className="rounded-full bg-slate-950 px-3 py-1 text-xs font-black text-white">Posted Today</span> : null}
           </div>

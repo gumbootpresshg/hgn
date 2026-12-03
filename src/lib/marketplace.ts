@@ -1,3 +1,5 @@
+import { marketplaceCategories as defaultCategories } from "@/lib/marketplace-options"
+
 export const marketplaceGroups = [
   {
     title: "Main Categories",
@@ -46,9 +48,9 @@ export function categoryIcon(slug?: string) {
   return marketplaceCategories.find((category) => category.slug === value)?.icon || "◎"
 }
 
-export function normalizedCategory(item: any) {
-  const raw = String(item?.category || item?.listing_type || "home").toLowerCase()
-  const slug = raw.replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")
+export function normalizeCategorySlug(value: unknown) {
+  const slug = String(value || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")
+  if (["all", "all-listings"].includes(slug)) return "all"
   if (["marketplace", "for-sale", "buy-sell"].includes(slug)) return "home"
   if (["vehicle", "vehicles", "boat", "boats", "vehicles-boats"].includes(slug)) return "vehicles-boats"
   if (["home-sale", "real-estate", "realty"].includes(slug)) return "real-estate"
@@ -56,7 +58,47 @@ export function normalizedCategory(item: any) {
   if (["wanted-rental", "wanted-rentals"].includes(slug)) return "wanted-rentals"
   if (["free", "free-stuff"].includes(slug)) return "free-stuff"
   if (["tool", "tools", "equipment", "tools-equipment", "farm-industrial", "farm", "industrial"].includes(slug)) return "tools-equipment"
-  return slug || "home"
+  return slug
+}
+
+export function normalizedCategory(item: any) {
+  return normalizeCategorySlug(item?.category || item?.listing_type || "home") || "home"
+}
+
+type CategorySetting = { label: string; slug: string; is_active: boolean | null }
+// v309 stripped capital letters before lowercasing. Only repair an old slug when
+// it exactly matches that known bug for its own label; never guess from a prefix.
+function brokenImportedSlug(label: string) {
+  return label.trim().replace(/[^a-z0-9]+/g, "-").toLowerCase()
+}
+
+export function marketplaceCategoryConfig(settings: CategorySetting[]) {
+  const bySlug = new Map<string, CategorySetting>()
+  const aliases = new Map<string, string>()
+  for (const setting of settings) {
+    if (!setting.slug || !setting.label) continue
+    const correct = normalizeCategorySlug(setting.label)
+    const broken = brokenImportedSlug(setting.label)
+    const isBroken = setting.slug === broken && setting.slug !== correct
+    const target = normalizeCategorySlug(isBroken ? correct : setting.slug)
+    if (!target || ["all", "notices"].includes(target)) continue
+    if (isBroken) aliases.set(setting.slug, target)
+    // Retired aliases are still understood for old listings, but must not
+    // reappear as duplicate categories or override the current category name.
+    const rawLabelSlug = setting.label.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")
+    if (["marketplace", "for-sale", "buy-sell", "realty", "farm-industrial", "farm", "industrial", "free"].includes(isBroken ? rawLabelSlug : setting.slug)) continue
+    // An explicitly configured canonical row takes precedence over imported copies.
+    if (!bySlug.has(target) || setting.slug === target) bySlug.set(target, setting)
+  }
+  const result = defaultCategories.filter((item) => bySlug.get(item.value)?.is_active !== false).map((item) => {
+    const setting = bySlug.get(item.value)
+    return { value: item.value, label: setting?.label || item.label }
+  })
+  const known = new Set(defaultCategories.map((item) => item.value))
+  for (const [slug, setting] of bySlug) {
+    if (!known.has(slug) && setting.is_active !== false) result.push({ value: slug, label: setting.label })
+  }
+  return { categories: result, aliases }
 }
 
 export function isPostedToday(value?: string) {
