@@ -88,15 +88,19 @@ label { @apply text-sm font-semibold text-stone-700; }
 .article-body figure[data-crop="custom"] { overflow: hidden; }
 .article-body figure[data-crop="custom"] > img { height: 100%; object-fit: cover; }
 [contenteditable="true"] figure[data-selected-media="true"] { outline: 2px solid var(--navy); outline-offset: 3px; cursor: grab; }
-.article-body figure[data-gallery="true"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-.article-body figure[data-gallery="true"] > img { aspect-ratio: 4 / 3; width: 100%; object-fit: cover; }
+.article-body figure[data-gallery="true"], .article-editor figure[data-gallery="true"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.article-body figure[data-gallery="true"] > img, .article-editor figure[data-gallery="true"] > img { display: block; margin: 0; aspect-ratio: 4 / 3; width: 100%; height: auto; object-fit: cover; }
+.article-body figure[data-gallery-layout="three"], .article-editor figure[data-gallery-layout="three"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.article-body figure[data-gallery-layout="feature"] > img:first-child, .article-editor figure[data-gallery-layout="feature"] > img:first-child { grid-column: 1 / -1; aspect-ratio: 16 / 9; }
+.article-body figure[data-gallery-layout="stack"], .article-editor figure[data-gallery-layout="stack"] { grid-template-columns: 1fr; }
+.article-body figure[data-gallery-layout="stack"] > img, .article-editor figure[data-gallery-layout="stack"] > img { aspect-ratio: auto; object-fit: contain; }
 .article-body figure[data-gallery="true"] > img:first-child:last-of-type { grid-column: 1 / -1; }
 .article-body figure figcaption { margin-top: .5rem; color: #64748b; font-family: Arial, Helvetica, sans-serif; font-size: .8rem; line-height: 1.4; }
 .article-body figure figcaption:empty, .article-body figure figcaption:has(.article-caption:empty + .article-credit:empty), .article-body figure .article-caption:empty, .article-body figure .article-credit:empty { display: none; }
 .article-body figure .article-caption, .article-body figure .article-credit { display: block; }
 .article-body figure .article-credit { margin-top: .12rem; }
-.article-body figure[data-gallery="true"] figcaption { grid-column: 1 / -1; }
-@media (max-width: 520px) { .article-body figure[data-gallery="true"] { grid-template-columns: 1fr; } .article-body figure[data-align="left"], .article-body figure[data-align="right"], .article-body figure[data-size="large"], .article-body figure[data-size="medium"], .article-body figure[data-size="small"] { float: none; width: 100%; margin: 1.5rem 0; } }
+.article-body figure[data-gallery="true"] figcaption, .article-editor figure[data-gallery="true"] figcaption { grid-column: 1 / -1; }
+@media (max-width: 520px) { .article-body figure[data-gallery-layout="three"], .article-editor figure[data-gallery-layout="three"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } .article-body figure[data-align="left"], .article-body figure[data-align="right"], .article-body figure[data-size="large"], .article-body figure[data-size="medium"], .article-body figure[data-size="small"] { float: none; width: 100%; margin: 1.5rem 0; } }
 .article-body blockquote { margin: 1.5rem 0; border-left: 3px solid var(--accent); padding-left: 1.25rem; color: #57534e; font-family: Georgia, "Times New Roman", serif; font-size: 1.35rem; font-weight: 700; line-height: 1.5; }
 
 /* Bring legacy card-heavy pages into the newspaper system without changing their functionality. */

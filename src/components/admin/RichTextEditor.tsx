@@ -17,6 +17,8 @@ type MediaSettings = {
   credit: string;
   alt: string;
   isGallery: boolean;
+  galleryLayout: "grid" | "three" | "feature" | "stack";
+  photos: { src: string; alt: string }[];
 };
 
 function textToParagraphHtml(text: string) {
@@ -180,6 +182,8 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
       credit,
       alt: image?.alt || "",
       isGallery: figure.dataset.gallery === "true",
+      galleryLayout: (["grid", "three", "feature", "stack"].includes(figure.dataset.galleryLayout || "") ? figure.dataset.galleryLayout : "grid") as MediaSettings["galleryLayout"],
+      photos: Array.from(figure.querySelectorAll<HTMLImageElement>("img")).map((photo) => ({ src: photo.src, alt: photo.alt })),
     };
   }
 
@@ -202,6 +206,7 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
     figure.dataset.size = next.size;
     figure.dataset.crop = next.crop;
     figure.dataset.border = next.border ? "true" : "false";
+    if (next.isGallery) figure.dataset.galleryLayout = next.galleryLayout;
     let figcaption = figure.querySelector<HTMLElement>("figcaption");
     if (!figcaption) {
       figcaption = document.createElement("figcaption");
@@ -212,12 +217,29 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
     const credit = figcaption.querySelector<HTMLElement>(".article-credit");
     if (caption) caption.textContent = next.caption;
     if (credit) credit.textContent = next.credit ? `Photo: ${next.credit}` : "";
-    figure.querySelectorAll<HTMLImageElement>("img").forEach((image, index) => {
-      image.alt = next.alt || (next.isGallery ? `Article gallery photo ${index + 1}` : "Article photo");
-    });
+    if (!next.isGallery) figure.querySelectorAll<HTMLImageElement>("img").forEach((image) => { image.alt = next.alt || "Article photo"; });
     setSelectedMedia(next);
     emitChange();
     window.requestAnimationFrame(refreshMediaRect);
+  }
+
+  function removeSelectedMedia() {
+    const figure = selectedFigure();
+    if (!figure || !window.confirm(`Remove this ${selectedMedia?.isGallery ? "gallery" : "photo"} from the article?`)) return;
+    figure.remove();
+    setSelectedMedia(null);
+    setMediaRect(null);
+    emitChange();
+  }
+
+  function removeGalleryPhoto(index: number) {
+    const figure = selectedFigure();
+    const photo = figure?.querySelectorAll<HTMLImageElement>("img")[index];
+    if (!figure || !photo || !window.confirm("Remove this photo from the gallery?")) return;
+    photo.remove();
+    if (!figure.querySelector("img")) { figure.remove(); setSelectedMedia(null); setMediaRect(null); }
+    else { setSelectedMedia(mediaSettingsFor(figure)); window.requestAnimationFrame(refreshMediaRect); }
+    emitChange();
   }
 
   function toggleCropMode() {
@@ -310,7 +332,7 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
       const imagesHtml = uploaded.map((url, index) => `<img src="${url}" alt="${uploaded.length > 1 ? `Article gallery photo ${index + 1}` : "Article photo"}" loading="lazy" decoding="async" />`).join("");
       const html = uploaded.length === 1
         ? `<figure data-media-id="${mediaId}" data-align="center" data-size="full" data-crop="original" data-border="false">${imagesHtml}<figcaption><span class="article-caption"></span><span class="article-credit"></span></figcaption></figure><p><br></p>`
-        : `<figure data-media-id="${mediaId}" data-gallery="true" data-align="center" data-size="full" data-crop="original" data-border="false">${imagesHtml}<figcaption><span class="article-caption"></span><span class="article-credit"></span></figcaption></figure><p><br></p>`;
+        : `<figure data-media-id="${mediaId}" data-gallery="true" data-gallery-layout="grid" data-align="center" data-size="full" data-crop="original" data-border="false">${imagesHtml}<figcaption><span class="article-caption"></span><span class="article-credit"></span></figcaption></figure><p><br></p>`;
       insertHtml(html);
       const figure = editorRef.current?.querySelector<HTMLElement>(`figure[data-media-id="${mediaId}"]`);
       if (figure) selectFigure(figure);
@@ -423,8 +445,9 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
         <section className="rounded-2xl border border-hgnBlue/30 bg-sky-50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><p className="text-sm font-black text-hgnNavy">{selectedMedia.isGallery ? "Gallery settings" : "Photo settings"}</p><p className="text-xs text-slate-600">Click another photo in the story to edit it.</p></div>
-            <button type="button" onClick={() => setSelectedMedia(null)} className="rounded-lg border bg-white px-3 py-1.5 text-xs font-black">Close</button>
+            <div className="flex gap-2"><button type="button" onClick={removeSelectedMedia} className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-black text-red-800">Remove {selectedMedia.isGallery ? "gallery" : "photo"}</button><button type="button" onClick={() => { setSelectedMedia(null); setMediaRect(null); }} className="rounded-lg border bg-white px-3 py-1.5 text-xs font-black">Close</button></div>
           </div>
+          {selectedMedia.isGallery ? <div className="mt-4"><label className="grid max-w-sm gap-1 text-sm font-bold">Gallery layout<select value={selectedMedia.galleryLayout} onChange={(event) => updateSelectedMedia({ galleryLayout: event.target.value as MediaSettings["galleryLayout"] })}><option value="grid">Two-column grid</option><option value="three">Three-column grid</option><option value="feature">Featured photo + grid</option><option value="stack">Full-width photos</option></select></label><p className="mt-3 text-sm font-bold">Photos in this gallery</p><div className="mt-2 flex flex-wrap gap-3">{selectedMedia.photos.map((photo, index) => <div key={`${photo.src}-${index}`} className="w-24"><img src={photo.src} alt={photo.alt || `Gallery photo ${index + 1}`} className="aspect-square w-full object-cover" /><button type="button" onClick={() => removeGalleryPhoto(index)} className="mt-1 w-full border border-red-300 bg-white px-1 py-1 text-xs font-bold text-red-800">Remove {index + 1}</button></div>)}</div><p className="mt-2 text-xs text-slate-600">Removing photos here removes them from this article, not from media storage. Save the article to keep changes.</p></div> : null}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="grid gap-1 text-xs font-black uppercase tracking-wide">Position
               <select value={selectedMedia.align} onChange={(event) => updateSelectedMedia({ align: event.target.value as MediaSettings["align"] })}><option value="center">Full line</option><option value="left">Wrap text right</option><option value="right">Wrap text left</option></select>
@@ -432,14 +455,14 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
             <label className="grid gap-1 text-xs font-black uppercase tracking-wide">Display size
               <select value={selectedMedia.size} onChange={(event) => updateSelectedMedia({ size: event.target.value as MediaSettings["size"] })}><option value="full">Full width</option><option value="large">Large</option><option value="medium">Medium</option><option value="small">Small</option></select>
             </label>
-            <div className="grid gap-1 text-xs font-black uppercase tracking-wide"><span>Crop</span><button type="button" onClick={toggleCropMode} className="rounded border bg-white px-3 py-2 text-sm font-black normal-case">{selectedMedia.crop === "custom" ? "Finish crop" : "Crop photo"}</button></div>
+            {!selectedMedia.isGallery ? <div className="grid gap-1 text-xs font-black uppercase tracking-wide"><span>Crop</span><button type="button" onClick={toggleCropMode} className="rounded border bg-white px-3 py-2 text-sm font-black normal-case">{selectedMedia.crop === "custom" ? "Finish crop" : "Crop photo"}</button></div> : null}
             <label className="flex items-end gap-2 pb-2 text-sm font-black"><input type="checkbox" checked={selectedMedia.border} onChange={(event) => updateSelectedMedia({ border: event.target.checked })} className="h-4 w-4" />Add border</label>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-bold">Caption<input value={selectedMedia.caption} onChange={(event) => updateSelectedMedia({ caption: event.target.value })} placeholder="Optional caption" /></label>
             <label className="grid gap-1 text-sm font-bold">Photo credit<input value={selectedMedia.credit} onChange={(event) => updateSelectedMedia({ credit: event.target.value })} placeholder="Optional photographer or source" /></label>
           </div>
-          <label className="mt-3 grid gap-1 text-sm font-bold">Photo description <span className="font-normal text-slate-500">(for readers using screen readers)</span><input value={selectedMedia.alt} onChange={(event) => updateSelectedMedia({ alt: event.target.value })} placeholder="Describe what is in the photo" /></label>
+          {!selectedMedia.isGallery ? <label className="mt-3 grid gap-1 text-sm font-bold">Photo description <span className="font-normal text-slate-500">(for readers using screen readers)</span><input value={selectedMedia.alt} onChange={(event) => updateSelectedMedia({ alt: event.target.value })} placeholder="Describe what is in the photo" /></label> : null}
         </section>
       ) : null}
 
@@ -463,7 +486,7 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
         onPaste={handlePaste}
         onDragOver={(event) => { if (Array.from(event.dataTransfer.types).includes("Files")) event.preventDefault(); }}
         onDrop={handleDrop}
-        className="min-h-[520px] rounded-2xl border bg-white px-4 py-4 text-base leading-8 text-slate-900 outline-none focus:border-hgnBlue focus:ring-2 focus:ring-hgnBlue/20 [&_blockquote]:border-l-4 [&_blockquote]:border-slate-300 [&_blockquote]:pl-4 [&_blockquote]:italic [&_figure]:my-6 [&_figure_img]:my-0 [&_h2]:mt-6 [&_h2]:text-2xl [&_h2]:font-black [&_p]:mb-4 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6"
+        className="article-editor min-h-[520px] rounded-2xl border bg-white px-4 py-4 text-base leading-8 text-slate-900 outline-none focus:border-hgnBlue focus:ring-2 focus:ring-hgnBlue/20 [&_blockquote]:border-l-4 [&_blockquote]:border-slate-300 [&_blockquote]:pl-4 [&_blockquote]:italic [&_figure]:my-6 [&_figure_img]:my-0 [&_h2]:mt-6 [&_h2]:text-2xl [&_h2]:font-black [&_p]:mb-4 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6"
       />
 
       <p className="text-sm text-slate-500">

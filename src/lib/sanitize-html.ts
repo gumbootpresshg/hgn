@@ -42,7 +42,7 @@ export function sanitizeArticleHtml(value?: string | null) {
     allowedTags,
     allowedAttributes: {
       a: ["href", "title", "target", "rel"],
-      figure: ["data-gallery", "data-align", "data-size", "data-crop", "data-border", "style"],
+      figure: ["data-gallery", "data-gallery-layout", "data-align", "data-size", "data-crop", "data-border", "style"],
       img: ["src", "alt", "title", "width", "height", "loading", "decoding", "style"],
       span: ["class"],
     },

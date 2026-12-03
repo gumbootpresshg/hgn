@@ -1,5 +1,6 @@
 import HomeUpcomingEvents from "@/components/HomeUpcomingEvents"
 import HomePoll from "@/components/HomePoll"
+import HomeWeather from "@/components/HomeWeather"
 import LatestTicker from "@/components/LatestTicker"
 import AdSlot from "@/components/AdSlot"
 import Link from "next/link"
@@ -354,9 +355,9 @@ export default async function Home() {
                 {frontPageVideoDescription ? <p className="mt-3 text-sm leading-6 text-stone-600">{frontPageVideoDescription}</p> : null}
               </section>
             ) : frontPageImage ? (
-              <div className="relative mt-5 aspect-[16/9] overflow-hidden">
-                {frontPageHref ? <Link href={frontPageHref} className="block h-full"><Image src={frontPageImage} alt={frontPageAlt || main.title} fill priority sizes="100vw" className="object-cover object-top" /></Link> : <Image src={frontPageImage} alt={frontPageAlt || main.title} fill priority sizes="100vw" className="object-cover object-top" />}
-                {(frontPageCaption || frontPageCredit) ? <p className="mt-2 text-[11px] leading-4 text-stone-500">{frontPageCaption || ""}{frontPageCredit ? ` · Photo: ${frontPageCredit}` : ""}</p> : null}
+              <div className="mt-5">
+                <div className="relative aspect-[16/9] overflow-hidden">{frontPageHref ? <Link href={frontPageHref} className="block h-full"><Image src={frontPageImage} alt={frontPageAlt || main.title} fill priority sizes="100vw" className="object-cover object-top" /></Link> : <Image src={frontPageImage} alt={frontPageAlt || main.title} fill priority sizes="100vw" className="object-cover object-top" />}</div>
+                {(frontPageCaption || frontPageCredit) ? <p className="mt-2 text-[11px] leading-4 text-stone-500">{frontPageCaption || ""}{frontPageCredit ? <span className="inline-block">{frontPageCaption ? " · " : ""}Photo: {frontPageCredit}</span> : null}</p> : null}
               </div>
             ) : null}
           </article>
@@ -459,6 +460,7 @@ export default async function Home() {
                   <StoryMeta article={main} settings={publishingSettings} />
                   <span className="mt-5 inline-block text-xs font-bold uppercase tracking-[0.12em]">Read full story →</span>
                 </Link>
+                <HomeWeather />
               </article>
             ) : <div />}
 
@@ -500,14 +502,14 @@ export default async function Home() {
                     <div className="relative aspect-[16/9] overflow-hidden bg-stone-200">
                       <Image src={frontPageImage} alt={frontPageAlt || managedRelatedArticle?.title || "Haida Gwaii front-page photograph"} fill priority sizes="(max-width: 1023px) 100vw, 56vw" className="object-cover object-top transition duration-500 group-hover:scale-[1.015]" />
                     </div>
-                    <p className="mt-2 border-b border-stone-200 pb-2 text-[11px] leading-4 text-stone-500">{frontPageCaption || managedRelatedArticle?.title || "Front-page photograph"}{frontPageCredit ? ` · Photo: ${frontPageCredit}` : ""}</p>
+                    <p className="mt-2 border-b border-stone-200 pb-2 text-[11px] leading-4 text-stone-500">{frontPageCaption || managedRelatedArticle?.title || "Front-page photograph"}{frontPageCredit ? <span className="inline-block"> · Photo: {frontPageCredit}</span> : null}</p>
                   </Link>
                 ) : (
                   <figure>
                     <div className="relative aspect-[16/9] overflow-hidden bg-stone-200">
                       <Image src={frontPageImage} alt={frontPageAlt || "Haida Gwaii front-page photograph"} fill priority sizes="(max-width: 1023px) 100vw, 56vw" className="object-cover object-top" />
                     </div>
-                    <figcaption className="mt-2 border-b border-stone-200 pb-2 text-[11px] leading-4 text-stone-500">{frontPageCaption || "Front-page photograph"}{frontPageCredit ? ` · Photo: ${frontPageCredit}` : ""}</figcaption>
+                    <figcaption className="mt-2 border-b border-stone-200 pb-2 text-[11px] leading-4 text-stone-500">{frontPageCaption || "Front-page photograph"}{frontPageCredit ? <span className="inline-block"> · Photo: {frontPageCredit}</span> : null}</figcaption>
                   </figure>
                 )}
 
