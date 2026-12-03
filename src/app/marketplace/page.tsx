@@ -217,7 +217,7 @@ function ListingCard({ item, category, label }: { item: any; category: string; l
       <div className="relative">
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={photo} alt={item.title || "Marketplace listing"} className="aspect-[4/3] w-full object-cover transition group-hover:scale-[1.02]" />
+          <img src={photo} alt={item.title || "Marketplace listing"} className="aspect-[4/3] w-full bg-slate-100 object-contain" />
         ) : (
           <div className="flex aspect-[4/3] w-full items-center justify-center bg-slate-100 text-slate-400">No photo</div>
         )}

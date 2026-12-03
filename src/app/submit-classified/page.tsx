@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { haidaGwaiiCommunities, marketplaceCategories } from "@/lib/marketplace-options"
 import { marketplaceCategoryConfig } from "@/lib/marketplace"
@@ -42,6 +42,8 @@ const vehicleCategoryKeywords = [
   "trailers",
 ]
 
+type PhotoDraft = { id: string; file: File; url: string; zoom: number; x: number; y: number }
+
 function categoryMatches(value: string, keywords: string[]) {
   const normalized = value.toLowerCase().replace(/_/g, "-")
   return keywords.some((keyword) => normalized.includes(keyword))
@@ -53,13 +55,26 @@ export default function SubmitClassifiedPage() {
   const [checking, setChecking] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState("")
-  const [previews, setPreviews] = useState<string[]>([])
+  const [photos, setPhotos] = useState<PhotoDraft[]>([])
+  const photoUrls = useRef(new Set<string>())
   const [category, setCategory] = useState("")
   const [categories, setCategories] = useState(marketplaceCategories)
 
   const isJobCategory = useMemo(() => categoryMatches(category, jobCategoryKeywords), [category])
   const isRealEstateCategory = useMemo(() => categoryMatches(category, realEstateCategoryKeywords), [category])
   const isVehicleCategory = useMemo(() => categoryMatches(category, vehicleCategoryKeywords), [category])
+
+  useEffect(() => () => { photoUrls.current.forEach((url) => URL.revokeObjectURL(url)); photoUrls.current.clear() }, [])
+
+  function clearPhotos() {
+    photoUrls.current.forEach((url) => URL.revokeObjectURL(url))
+    photoUrls.current.clear()
+    setPhotos([])
+  }
+
+  function updatePhoto(id: string, changes: Partial<PhotoDraft>) {
+    setPhotos((current) => current.map((photo) => photo.id === id ? { ...photo, ...changes } : photo))
+  }
 
   useEffect(() => {
     async function check() {
@@ -82,7 +97,8 @@ export default function SubmitClassifiedPage() {
     check()
   }, [])
 
-  async function optimizePhoto(file: File) {
+  async function optimizePhoto(photo: PhotoDraft) {
+    const { file } = photo
     if (!file.type.startsWith("image/")) throw new Error("Choose image files only.")
     if (file.size > 15 * 1024 * 1024) throw new Error("Each photo must be smaller than 15 MB.")
 
@@ -94,19 +110,25 @@ export default function SubmitClassifiedPage() {
         next.onerror = () => reject(new Error("This image could not be prepared. Please try a JPG, PNG, or WebP photo."))
         next.src = sourceUrl
       })
-      const longestEdge = Math.max(image.naturalWidth, image.naturalHeight)
-      const scale = Math.min(1, 1600 / Math.max(1, longestEdge))
-      const width = Math.max(1, Math.round(image.naturalWidth * scale))
-      const height = Math.max(1, Math.round(image.naturalHeight * scale))
+      // Match the 4:3 marketplace card. Start by showing the whole photo; the
+      // reader's zoom and position are applied identically to the preview.
+      const width = Math.max(4, Math.min(1600, Math.round(Math.max(image.naturalWidth, image.naturalHeight) * 4 / 3 / 4) * 4))
+      const height = width * 3 / 4
       const canvas = document.createElement("canvas")
       canvas.width = width
       canvas.height = height
       const context = canvas.getContext("2d")
       if (!context) throw new Error("This browser could not optimize the image.")
-      context.drawImage(image, 0, 0, width, height)
+      context.fillStyle = "#f1f5f9"
+      context.fillRect(0, 0, width, height)
+      const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight) * photo.zoom
+      const drawWidth = image.naturalWidth * scale
+      const drawHeight = image.naturalHeight * scale
+      context.drawImage(image, (width - drawWidth) / 2 + width * photo.x / 100, (height - drawHeight) / 2 + height * photo.y / 100, drawWidth, drawHeight)
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Image conversion failed.")), "image/webp", 0.82)
       })
+      if (blob.type !== "image/webp") throw new Error("This browser could not prepare the photo. Please try an up-to-date browser.")
       const baseName = file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9.-]/g, "-") || "marketplace-photo"
       return new File([blob], `${baseName}.webp`, { type: "image/webp" })
     } finally {
@@ -114,13 +136,13 @@ export default function SubmitClassifiedPage() {
     }
   }
 
-  async function uploadPhoto(file: File) {
+  async function uploadPhoto(photo: PhotoDraft) {
     if (!user) return ""
 
-    const optimized = await optimizePhoto(file)
+    const optimized = await optimizePhoto(photo)
 
     const safeName = optimized.name.replace(/[^a-zA-Z0-9.-]/g, "-")
-    const path = `${user.id}/${Date.now()}-${safeName}`
+    const path = `${user.id}/${crypto.randomUUID()}-${safeName}`
 
     const { error } = await supabase.storage
       .from("marketplace-photos")
@@ -154,8 +176,7 @@ export default function SubmitClassifiedPage() {
         setMessage("Choose a category before posting your listing.")
         return
       }
-      const photoFiles = form.getAll("photos").filter((entry): entry is File => entry instanceof File && entry.size > 0).slice(0, 3)
-      const imageUrls = await Promise.all(photoFiles.map(uploadPhoto))
+      const imageUrls = await Promise.all(photos.map(uploadPhoto))
 
       const isJob = categoryMatches(selectedCategory, jobCategoryKeywords)
       const isRealEstate = categoryMatches(selectedCategory, realEstateCategoryKeywords)
@@ -222,7 +243,7 @@ export default function SubmitClassifiedPage() {
         setMessage(error.message)
       } else {
         setMessage(String(savedListing?.status || "").toLowerCase() === "pending" ? "Listing submitted for a quick safety review." : "Listing posted live.")
-        setPreviews([])
+        clearPhotos()
         formElement.reset()
         setCategory("")
       }
@@ -393,30 +414,57 @@ export default function SubmitClassifiedPage() {
           </label>
         ) : null}
 
-        <label className="text-sm font-bold">
-          Photos <span className="font-normal text-slate-500">up to 3</span>
+        <fieldset disabled={saving} className="space-y-4">
+        <div className="text-sm font-bold">
+          <label htmlFor="marketplace-photos">Photos <span className="font-normal text-slate-500">up to 3</span></label>
           <input
+            id="marketplace-photos"
             name="photos"
             type="file"
             accept="image/*"
             multiple
             onChange={(event) => {
-              const files = Array.from(event.currentTarget.files || []).slice(0, 3)
-              setPreviews(files.map((file) => URL.createObjectURL(file)))
+              const files = Array.from(event.currentTarget.files || [])
+              if (!files.length) return
+              if (files.length > 3 || files.some((file) => !file.type.startsWith("image/") || file.size > 15 * 1024 * 1024)) {
+                setMessage("Choose up to three image files, each smaller than 15 MB.")
+                event.currentTarget.value = ""
+                return
+              }
+              clearPhotos()
+              setMessage("")
+              setPhotos(files.map((file) => {
+                const url = URL.createObjectURL(file)
+                photoUrls.current.add(url)
+                return { id: crypto.randomUUID(), file, url, zoom: 1, x: 0, y: 0 }
+              }))
+              event.currentTarget.value = ""
             }}
             className="mt-2 w-full rounded-2xl border px-4 py-3"
           />
-          <span className="mt-2 block text-xs font-normal leading-5 text-slate-500">Choose up to three photos. Each is automatically resized and converted before upload to keep Marketplace fast and storage efficient.</span>
-        </label>
+          <span className="mt-2 block text-xs font-normal leading-5 text-slate-500">Choose up to three photos. Choosing photos again replaces your selection. Photos are resized and optimized before upload.</span>
+        </div>
 
-        {previews.length ? (
-          <div className="grid grid-cols-3 gap-3">
-            {previews.map((preview, index) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={preview} src={preview} alt={`Photo ${index + 1} preview`} className="aspect-square w-full rounded-2xl border object-cover" />
+        {photos.length ? (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">The full photo is shown by default. Use the controls to zoom and move it; the preview shows the finished listing image. The first photo is the cover.</p>
+            {photos.map((photo, index) => (
+              <section key={photo.id} className="grid gap-4 rounded-2xl border p-4 sm:grid-cols-2">
+                <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-100">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photo.url} alt={`Photo ${index + 1} framing preview`} className="h-full w-full object-contain" style={{ transform: `translate(${photo.x}%, ${photo.y}%) scale(${photo.zoom})` }} />
+                </div>
+                <div className="space-y-3"><div className="flex items-center justify-between gap-2"><h3 className="font-bold">Photo {index + 1}{index === 0 ? " · Cover" : ""}</h3><button type="button" className="text-sm font-bold text-red-700 underline" onClick={() => { URL.revokeObjectURL(photo.url); photoUrls.current.delete(photo.url); setPhotos((current) => current.filter((entry) => entry.id !== photo.id)) }}>Remove</button></div>
+                  <label className="block text-sm font-bold">Zoom <span className="font-normal">{photo.zoom.toFixed(1)}×</span><input aria-label={`Photo ${index + 1} zoom`} className="w-full" type="range" min="1" max="3" step="0.05" value={photo.zoom} onChange={(event) => updatePhoto(photo.id, { zoom: Number(event.target.value) })} /></label>
+                  <label className="block text-sm font-bold">Move left / right<input aria-label={`Photo ${index + 1} move left or right`} className="w-full" type="range" min="-50" max="50" value={photo.x} onChange={(event) => updatePhoto(photo.id, { x: Number(event.target.value) })} /></label>
+                  <label className="block text-sm font-bold">Move up / down<input aria-label={`Photo ${index + 1} move up or down`} className="w-full" type="range" min="-50" max="50" value={photo.y} onChange={(event) => updatePhoto(photo.id, { y: Number(event.target.value) })} /></label>
+                  <button type="button" className="text-sm font-bold text-hgnBlue underline" onClick={() => updatePhoto(photo.id, { zoom: 1, x: 0, y: 0 })}>Reset to full photo</button>
+                </div>
+              </section>
             ))}
           </div>
         ) : null}
+        </fieldset>
 
         <textarea name="description" required placeholder="Description" rows={6} className="w-full rounded-2xl border px-4 py-3" />
         <input name="contact_name" placeholder="Contact name" className="w-full rounded-2xl border px-4 py-3" />

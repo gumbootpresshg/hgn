@@ -41,7 +41,7 @@ export default async function MarketplaceListingPage({ params }: { params: Promi
           <div className="overflow-hidden rounded-3xl border bg-white shadow-sm">
             {photos[0] ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={photos[0]} alt={item.title || "Marketplace listing"} className="max-h-[560px] w-full object-cover" />
+              <img src={photos[0]} alt={item.title || "Marketplace listing"} className="max-h-[560px] w-full bg-slate-100 object-contain" />
             ) : (
               <div className="flex h-[420px] items-center justify-center bg-slate-100 text-slate-400">No photo</div>
             )}
@@ -51,7 +51,7 @@ export default async function MarketplaceListingPage({ params }: { params: Promi
             <div className="grid grid-cols-4 gap-3">
               {photos.slice(1, 9).map((photo: string) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={photo} src={photo} alt={item.title || "Marketplace listing"} className="aspect-square rounded-2xl border object-cover" />
+                <img key={photo} src={photo} alt={item.title || "Marketplace listing"} className="aspect-square rounded-2xl border bg-slate-100 object-contain" />
               ))}
             </div>
           ) : null}
