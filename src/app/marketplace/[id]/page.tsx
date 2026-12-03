@@ -3,8 +3,19 @@ import Link from "next/link"
 import { supabase } from "@/lib/supabase"
 import { allPhotos, categoryIcon, categoryLabel, isPostedToday, normalizedCategory, marketplaceCategoryConfig } from "@/lib/marketplace"
 import MarketplaceShareActions from "@/components/MarketplaceShareActions"
+import type { Metadata } from "next"
 
 export const revalidate = 0
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params
+  const { data } = await supabase.from("classifieds").select("title,description,image_url,photo_urls").eq("id", id).in("status", ["approved", "published", "public", "live", "active"]).is("deleted_at", null).maybeSingle()
+  if (!data) return { title: "Marketplace | Haida Gwaii News" }
+  const title = `${data.title || "Marketplace listing"} | Haida Gwaii News`
+  const description = String(data.description || "Browse local listings on Haida Gwaii Marketplace.").replace(/\s+/g, " ").trim().slice(0, 160)
+  const image = allPhotos(data)[0] as string | undefined
+  return { title, description, openGraph: { title, description, type: "website", ...(image ? { images: [image] } : {}) }, twitter: { card: "summary_large_image", title, description, ...(image ? { images: [image] } : {}) } }
+}
 
 export default async function MarketplaceListingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

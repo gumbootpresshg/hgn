@@ -10,6 +10,7 @@ type Classified = Record<string, any>
 export default function EditClassifiedPage() {
   const params = useParams<{ id: string }>()
   const [item, setItem] = useState<Classified | null>(null)
+  const [original, setOriginal] = useState<Classified | null>(null)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState("")
 
@@ -17,6 +18,7 @@ export default function EditClassifiedPage() {
     const { data, error } = await supabase.from("classifieds").select("*").eq("id", params.id).single()
     if (error) setMessage(error.message)
     setItem(data)
+    setOriginal(data)
   }
 
   useEffect(() => { load() }, [params.id])
@@ -27,15 +29,19 @@ export default function EditClassifiedPage() {
 
   async function save(status?: string) {
     if (!item) return
+    const textChanged = (item.title || "") !== (original?.title || "") || (item.description || "") !== (original?.description || "")
+    if (textChanged && (status || !["active", "approved", "published", "public", "live"].includes(String(original?.status || "").toLowerCase()))) {
+      setMessage("For safety, text changes on a listing awaiting review or a moderation decision need the database update first. You can approve or reject it without changing the text.")
+      return
+    }
     setSaving(true)
-    const payload = {
-      title: item.title || "Untitled classified",
-      description: item.description || "",
+    const payload: Record<string, unknown> = {
       category: item.category || "marketplace",
       listing_type: item.listing_type || null,
       town: item.town || item.location || "Island-wide",
       location: item.location || item.town || null,
       price: item.price || null,
+      price_amount: item.price && Number.isFinite(Number(item.price)) ? Number(item.price) : null,
       contact_name: item.contact_name || null,
       contact_email: item.contact_email || null,
       phone: item.phone || null,
@@ -57,14 +63,17 @@ export default function EditClassifiedPage() {
       map_url: item.map_url || null,
       admin_notes: item.admin_notes || null,
       is_featured: Boolean(item.is_featured),
-      status: status || item.status || "pending",
+      ...(status ? { status } : {}),
       updated_at: new Date().toISOString(),
     }
+    if ((item.title || "") !== (original?.title || "")) payload.title = item.title || "Untitled classified"
+    if ((item.description || "") !== (original?.description || "")) payload.description = item.description || ""
     const { data, error } = await supabase.from("classifieds").update(payload).eq("id", item.id).select("*").single()
     if (error || !data) setMessage(error?.message || "The listing could not be saved.")
     else {
       setItem(data)
-      setMessage(status === "approved" ? "Approved and live on Marketplace." : status === "pending" ? "Returned to pending review." : status === "rejected" ? "Rejected." : "Saved.")
+      setOriginal(data)
+      setMessage(status && data.status !== status ? `Saved, but the safety check changed the status to ${data.status}. Review the listing and choose the status again.` : status === "approved" ? "Approved and live on Marketplace." : status === "pending" ? "Returned to pending review." : status === "rejected" ? "Rejected." : `Saved. Current status: ${data.status || "pending"}.`)
     }
     setSaving(false)
   }

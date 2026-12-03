@@ -18,6 +18,7 @@ export default function AdminDashboardPage() {
   const [incoming, setIncoming] = useState({ unread: 0, submissions: 0, members: null as number | null, subscribers: 0 })
   const [latestSignups, setLatestSignups] = useState<{ members: SignupPreview[]; subscribers: SignupPreview[] }>({ members: [], subscribers: [] })
   const [accountStatus, setAccountStatus] = useState("Loading reader accounts…")
+  const [marketplacePending, setMarketplacePending] = useState<number | null>(null)
 
   useEffect(() => {
     let active = true
@@ -31,6 +32,18 @@ export default function AdminDashboardPage() {
       setName(String(data?.display_name || data?.full_name || ""))
     })()
     return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    async function refreshMarketplace() {
+      const result = await supabase.from("classifieds").select("id", { count: "exact", head: true }).eq("status", "pending").is("deleted_at", null)
+      if (active) setMarketplacePending(result.error ? null : (result.count ?? 0))
+    }
+    void refreshMarketplace()
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refreshMarketplace() }, 60_000)
+    window.addEventListener("focus", refreshMarketplace)
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", refreshMarketplace) }
   }, [])
 
   useEffect(() => {
@@ -112,6 +125,8 @@ export default function AdminDashboardPage() {
         <Link href="/admin/articles" className="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white">New article</Link>
       </div>
     </section>
+
+    <Link href="/admin/classifieds" className="block rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 hover:border-amber-500"><strong>Marketplace review: {marketplacePending === null ? "Unable to load count" : `${marketplacePending} pending`}</strong><span className="ml-2 text-sm">View listings awaiting review →</span></Link>
 
     <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <Link href="/admin/inbox" className="rounded-2xl border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-hgnBlue hover:shadow-md">

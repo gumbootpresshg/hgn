@@ -176,6 +176,12 @@ export default function SubmitClassifiedPage() {
         setMessage("Choose a category before posting your listing.")
         return
       }
+      const contactEmail = String(form.get("contact_email") || "").trim()
+      const contactPhone = String(form.get("phone") || "").trim()
+      if (!contactEmail && !contactPhone) {
+        setMessage("Please provide an email address or phone number so buyers can contact you.")
+        return
+      }
       const imageUrls = await Promise.all(photos.map(uploadPhoto))
 
       const isJob = categoryMatches(selectedCategory, jobCategoryKeywords)
@@ -200,8 +206,8 @@ export default function SubmitClassifiedPage() {
         photo_urls: imageUrls,
         description: String(form.get("description") || ""),
         contact_name: String(form.get("contact_name") || user.email || "HGN Marketplace User"),
-        contact_email: String(form.get("contact_email") || user.email || ""),
-        phone: String(form.get("phone") || ""),
+        contact_email: contactEmail,
+        phone: contactPhone,
         // The database safety rule changes this to pending only when a configured
         // review keyword appears in the title or description.
         status: "active",

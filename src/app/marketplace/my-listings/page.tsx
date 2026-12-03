@@ -11,6 +11,9 @@ export default function MyListingsPage() {
   const [items, setItems] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState("")
+  const [editing, setEditing] = useState<string | null>(null)
+  const [draft, setDraft] = useState({ title: "", description: "", price: "", contact_email: "", phone: "" })
+  const [working, setWorking] = useState(false)
 
   async function load() {
     setLoading(true)
@@ -46,6 +49,7 @@ export default function MyListingsPage() {
   }
 
   async function removeListing(id: string) {
+    if (!window.confirm("Remove this listing from Marketplace?")) return
     const { error } = await supabase
       .from("classifieds")
       .update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
@@ -53,6 +57,21 @@ export default function MyListingsPage() {
 
     if (error) setMessage(error.message)
     else load()
+  }
+
+  async function saveEdit(id: string) {
+    if (!user || working) return
+    if (!draft.title.trim() || !draft.description.trim() || (!draft.contact_email.trim() && !draft.phone.trim())) {
+      setMessage("Enter a title, description and at least one contact method.")
+      return
+    }
+    const amount = draft.price.trim() === "" ? null : Number(draft.price)
+    if (amount !== null && (!Number.isFinite(amount) || amount < 0)) { setMessage("Enter a valid price."); return }
+    setWorking(true); setMessage("")
+    const { data, error } = await supabase.from("classifieds").update({ title: draft.title.trim(), description: draft.description.trim(), price: amount === null ? "" : String(amount), price_amount: amount, contact_email: draft.contact_email.trim(), phone: draft.phone.trim(), updated_at: new Date().toISOString() }).eq("id", id).eq("user_id", user.id).select("status").single()
+    if (error || !data) setMessage(error?.message || "Could not save the listing.")
+    else { setEditing(null); await load(); setMessage(data.status === "pending" ? "Saved and held for safety review." : `Saved. Listing status: ${data.status}.`) }
+    setWorking(false)
   }
 
   if (loading) return <main className="mx-auto max-w-5xl px-6 py-10">Loading…</main>
@@ -93,8 +112,19 @@ export default function MyListingsPage() {
               <h2 className="mt-2 text-xl font-black">{item.title || "Untitled listing"}</h2>
               <p className="mt-1 text-sm font-bold">{formatPrice(item.price_amount || item.price)}</p>
               <p className="mt-1 text-xs text-slate-500">{item.town || item.location || "Haida Gwaii"}</p>
+              {item.status === "pending" ? <p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{item.description}</p> : null}
+              {editing === item.id ? <form className="mt-4 grid gap-3" onSubmit={(event) => { event.preventDefault(); void saveEdit(item.id) }}>
+                <label className="text-sm font-bold">Title<input required maxLength={200} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
+                <label className="text-sm font-bold">Description<textarea required rows={5} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>
+                {item.category !== "jobs" ? <label className="text-sm font-bold">Price<input type="number" min="0" step="0.01" value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} /></label> : null}
+                <label className="text-sm font-bold">Contact email<input type="email" value={draft.contact_email} onChange={(event) => setDraft({ ...draft, contact_email: event.target.value })} /></label>
+                <label className="text-sm font-bold">Phone<input type="tel" value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} /></label>
+                <p className="text-xs text-slate-600">Changes are checked against the marketplace safety keywords and may be held for review.</p>
+                <div className="flex gap-2"><button disabled={working} className="rounded-full bg-slate-950 px-4 py-2 text-sm font-bold text-white">{working ? "Saving…" : "Save changes"}</button><button type="button" onClick={() => setEditing(null)} className="rounded-full border px-4 py-2 text-sm font-bold">Cancel</button></div>
+              </form> : null}
               <div className="mt-5 flex flex-wrap gap-2">
-                <Link href={`/marketplace/${item.id}`} className="rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-wide">View</Link>
+                {["active", "approved", "published", "public", "live"].includes(item.status) ? <Link href={`/marketplace/${item.id}`} className="rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-wide">View</Link> : null}
+                {["active", "approved", "published", "public", "live", "pending"].includes(item.status) ? <button onClick={() => { setEditing(item.id); setMessage(""); setDraft({ title: item.title || "", description: item.description || "", price: String(item.price_amount ?? item.price ?? ""), contact_email: item.contact_email || "", phone: item.phone || "" }) }} className="rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-wide">Edit details</button> : null}
                 <button onClick={() => updateStatus(item.id, "sold")} className="rounded-full bg-slate-100 px-4 py-2 text-xs font-bold uppercase tracking-wide">Mark Sold</button>
                 <button onClick={() => removeListing(item.id)} className="rounded-full bg-red-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white">Remove</button>
               </div>
