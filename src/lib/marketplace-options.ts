@@ -26,10 +26,14 @@ export const haidaGwaiiCommunities = [
   "Skidegate",
   "Daajing Giids",
   "Sandspit",
-  "Queen Charlotte",
   "Tow Hill",
-  "Other / Haida Gwaii",
 ]
+
+export function marketplaceCommunities(settings: Array<{ label: string; is_active: boolean | null }>) {
+  const retired = new Set(["queen charlotte", "other / haida gwaii"])
+  const names = settings.length ? settings.filter((item) => item.is_active !== false).map((item) => item.label) : haidaGwaiiCommunities
+  return Array.from(new Set(names.map((name) => String(name || "").trim()).filter((name) => name && !retired.has(name.toLowerCase()))))
+}
 
 export function formatPrice(value: unknown) {
   if (value === null || value === undefined || value === "") return "Contact for price"

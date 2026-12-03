@@ -1,4 +1,4 @@
-import { formatPrice, haidaGwaiiCommunities } from "@/lib/marketplace-options"
+import { formatPrice, marketplaceCommunities } from "@/lib/marketplace-options"
 import { nonNewsPageMetadata } from "@/lib/page-metadata"
 export const metadata = nonNewsPageMetadata("Marketplace", "Browse local classifieds, jobs, services and items for sale on Haida Gwaii.", "/marketplace")
 import Link from "next/link"
@@ -56,13 +56,8 @@ export default async function MarketplacePage({
     return true
   })
 
-  const configuredTowns = (settings || []).filter((item: any) => item.setting_type === "town" && item.is_active).map((item: any) => item.label)
-  // Keep the full island list visible even before a town has its first listing.
-  const towns = Array.from(new Set([
-    ...haidaGwaiiCommunities,
-    ...configuredTowns,
-    ...allListings.map((item: any) => item.town || item.location).filter(Boolean),
-  ]))
+  // Settings control the dropdown; historic listing locations remain unchanged.
+  const towns = marketplaceCommunities((settings || []).filter((item: any) => item.setting_type === "town"))
   const publicCategories = categories.map((item) => ({ label: item.label, slug: item.value, icon: categoryIcon(item.value) }))
   const promoted = allListings.filter((item: any) => item.is_featured).slice(0, 3)
 

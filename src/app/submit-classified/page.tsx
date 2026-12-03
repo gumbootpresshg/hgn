@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { supabase } from "@/lib/supabase"
-import { haidaGwaiiCommunities, marketplaceCategories } from "@/lib/marketplace-options"
+import { haidaGwaiiCommunities, marketplaceCategories, marketplaceCommunities } from "@/lib/marketplace-options"
 import { marketplaceCategoryConfig } from "@/lib/marketplace"
 
 const jobCategoryKeywords = ["job", "jobs", "employment", "work", "hiring"]
@@ -59,6 +59,7 @@ export default function SubmitClassifiedPage() {
   const photoUrls = useRef(new Set<string>())
   const [category, setCategory] = useState("")
   const [categories, setCategories] = useState(marketplaceCategories)
+  const [communities, setCommunities] = useState(haidaGwaiiCommunities)
 
   const isJobCategory = useMemo(() => categoryMatches(category, jobCategoryKeywords), [category])
   const isRealEstateCategory = useMemo(() => categoryMatches(category, realEstateCategoryKeywords), [category])
@@ -80,6 +81,8 @@ export default function SubmitClassifiedPage() {
     async function check() {
       const settings = await supabase.from("classified_settings").select("label,slug,is_active").eq("setting_type", "marketplace_category").order("sort_order")
       if (!settings.error) setCategories(marketplaceCategoryConfig(settings.data || []).categories)
+      const towns = await supabase.from("classified_settings").select("label,is_active").eq("setting_type", "town").order("sort_order")
+      if (!towns.error) setCommunities(marketplaceCommunities(towns.data || []))
       const { data } = await supabase.auth.getUser()
       setUser(data.user)
 
@@ -306,7 +309,7 @@ export default function SubmitClassifiedPage() {
           <label className="text-sm font-bold">
             Community / Town
             <select name="town" required className="mt-2 w-full rounded-2xl border px-4 py-3">
-              {haidaGwaiiCommunities.map((town) => <option key={town} value={town}>{town}</option>)}
+              {communities.map((town) => <option key={town} value={town}>{town}</option>)}
             </select>
           </label>
         </div>
