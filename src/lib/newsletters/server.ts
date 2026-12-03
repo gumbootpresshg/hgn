@@ -106,18 +106,18 @@ export function renderNewsletterHtml(opts: { edition:any; subscriber:any; siteUr
     <tr><td style="padding:0 24px 24px">
       <div style="border-top:3px solid #101820;padding-top:9px;margin-bottom:12px;font:700 13px Arial,sans-serif;color:#101820;text-transform:uppercase;letter-spacing:.12em">More stories from the edge</div>
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">
-        ${more.map((a:any, index:number) => `
+        ${more.map((a:any, index:number) => {
+          const imageUrl = typeof a.image_url === "string" ? a.image_url.trim() : "";
+          return `
           <tr>
-            <td width="${a.image_url ? "31%" : "0"}" valign="top" style="padding:${index ? "16px" : "0"} 14px 16px 0;border-bottom:1px solid #d8d2c8">
-              ${a.image_url ? `<a href="${escapeHtml(link('/articles/' + a.slug))}"><img src="${escapeHtml(absoluteUrl(siteUrl, a.image_url))}" alt="" width="190" style="display:block;width:100%;max-width:190px;height:auto;border:0"></a>` : ""}
-            </td>
-            <td valign="top" style="padding:${index ? "16px" : "0"} 0 16px;border-bottom:1px solid #d8d2c8">
+            ${imageUrl ? `<td width="31%" valign="top" style="padding:${index ? "16px" : "0"} 14px 16px 0;border-bottom:1px solid #d8d2c8"><a href="${escapeHtml(link('/articles/' + a.slug))}"><img src="${escapeHtml(absoluteUrl(siteUrl, imageUrl))}" alt="" width="190" style="display:block;width:100%;max-width:190px;height:auto;border:0"></a></td>` : ""}
+            <td ${imageUrl ? "" : 'colspan="2"'} valign="top" style="padding:${index ? "16px" : "0"} 0 16px;border-bottom:1px solid #d8d2c8">
               <div style="font:700 10px Arial,sans-serif;color:#1e5f94;text-transform:uppercase;letter-spacing:.12em">${escapeHtml(a.category || "News")}</div>
               <h3 style="margin:5px 0 6px;font:700 21px/1.15 Georgia,'Times New Roman',serif"><a href="${escapeHtml(link('/articles/' + a.slug))}" style="color:#101820;text-decoration:none">${escapeHtml(a.title)}</a></h3>
               <p style="margin:0 0 8px;font:14px/1.45 Arial,sans-serif;color:#4b4b4b">${escapeHtml(a.excerpt || "Read the full story on Haida Gwaii News.")}</p>
               <a href="${escapeHtml(link('/articles/' + a.slug))}" style="font:700 11px Arial,sans-serif;color:#1e5f94;text-decoration:none">READ MORE →</a>
             </td>
-          </tr>`).join("")}
+          </tr>`}).join("")}
       </table>
     </td></tr>` : "";
 
