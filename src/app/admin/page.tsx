@@ -15,7 +15,7 @@ export default function AdminDashboardPage() {
   const [query, setQuery] = useState("")
   const [showAll, setShowAll] = useState(false)
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set())
-  const [incoming, setIncoming] = useState({ unread: 0, submissions: 0, members: null as number | null, subscribers: 0 })
+  const [incoming, setIncoming] = useState({ unread: 0, submissions: null as number | null, members: null as number | null, subscribers: 0 })
   const [latestSignups, setLatestSignups] = useState<{ members: SignupPreview[]; subscribers: SignupPreview[] }>({ members: [], subscribers: [] })
   const [accountStatus, setAccountStatus] = useState("Loading reader accounts…")
   const [marketplacePending, setMarketplacePending] = useState<number | null>(null)
@@ -50,29 +50,54 @@ export default function AdminDashboardPage() {
     let active = true
     void (async () => {
       const since = new Date(Date.now() - NEW_WINDOW_MS).toISOString()
-      const [contacts, signups, subscribers, latestSubscribers, letters, events, tips, obits] = await Promise.all([
+      const [contacts, subscribers, latestSubscribers] = await Promise.all([
         supabase.from("submission_inbox").select("id", { count: "exact", head: true }).eq("submission_type", "contact_message").is("archived_at", null).is("read_at", null).gte("created_at", since),
-        supabase.from("submission_inbox").select("id", { count: "exact", head: true }).in("submission_type", ["account_signup", "newsletter_signup"]).eq("status", "new").gte("created_at", since),
         supabase.from("subscribers").select("id", { count: "exact", head: true }),
         supabase.from("subscribers").select("id,name,email,created_at").order("created_at", { ascending: false }).limit(5),
-        supabase.from("letters_to_editor").select("id", { count: "exact", head: true }).in("status", ["new", "pending", "submitted", "review"]).gte("created_at", since),
-        supabase.from("event_submissions").select("id, admin_notes").in("status", ["new", "pending", "submitted", "review"]).gte("created_at", since),
-        supabase.from("story_tips").select("id", { count: "exact", head: true }).in("status", ["new", "pending", "submitted", "review"]).gte("created_at", since),
-        supabase.from("obituaries").select("id", { count: "exact", head: true }).in("status", ["new", "pending", "submitted", "review"]).gte("created_at", since),
       ])
-      // Keep the dashboard badge aligned with the actual Submissions queue.
-      // Automated AI Desk event research is intentionally excluded there, so
-      // it must never inflate this count.
-      const readerEvents = (events.data || []).filter((event: any) => !/^(AI Desk research promotion|Created from AI Desk item)/.test(String(event.admin_notes || ""))).length
       if (active) setIncoming(previous => ({
         unread: contacts.count || 0,
-        submissions: (signups.count || 0) + (letters.count || 0) + readerEvents + (tips.count || 0) + (obits.count || 0),
+        submissions: previous.submissions,
         members: previous.members,
         subscribers: subscribers.count || 0,
       }))
       if (active) setLatestSignups(previous => ({ ...previous, subscribers: (latestSubscribers.data || []) as SignupPreview[] }))
     })()
     return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    async function refreshSubmissions() {
+      try {
+        const { data } = await supabase.auth.getSession()
+        if (!data.session?.access_token) throw new Error("Missing session")
+        const stateResponse = await fetch("/api/admin/incoming-state", { headers: { Authorization: `Bearer ${data.session.access_token}` }, cache: "no-store" })
+        if (!stateResponse.ok) throw new Error("Queue state unavailable")
+        const stateBody = await stateResponse.json()
+        const states = new Map<string, any>((stateBody.states || []).map((row: any) => [`${row.source_table}:${row.source_id}`, row]))
+        const tables = ["submission_inbox", "letters_to_editor", "event_submissions", "story_tips", "correction_requests", "photo_submissions", "notices", "obituaries", "visitor_listings", "live_map_items", "classified_submissions", "classifieds", "job_submissions"]
+        const results = await Promise.all(tables.map(async table => ({ table, ...(await supabase.from(table).select("*").order("created_at", { ascending: false }).limit(200)) })))
+        const seen = new Set<string>(); let count = 0
+        for (const result of results) for (const row of result.data || []) {
+          if (result.table === "submission_inbox" && String(row.submission_type || "").toLowerCase() === "contact_message") continue
+          if (result.table === "event_submissions" && /^(AI Desk research promotion|Created from AI Desk item)/.test(String(row.admin_notes || ""))) continue
+          const table = result.table === "submission_inbox" ? String(row.payload?.source_table || "").trim() || result.table : result.table
+          const id = result.table === "submission_inbox" ? String(row.payload?.source_id || row.payload?.record_id || "").trim() || String(row.id || "") : String(row.id || row.source_id || "")
+          const key = `${table}:${id}`; if (!id || seen.has(key)) continue; seen.add(key)
+          const state = states.get(key)
+          if (state?.queue_state === "deleted" || state?.queue_state === "archived") continue
+          if (state?.workflow_stage && ["new", "in_progress", "done", "archived", "deleted"].includes(state.workflow_stage)) { if (state.workflow_stage === "new") count++; continue }
+          const status = String(row.status || "").toLowerCase()
+          const time = new Date(row.created_at || row.submitted_at || row.updated_at || 0).getTime()
+          if (["", "new", "pending", "submitted", "review", "triage"].includes(status) && Number.isFinite(time) && time >= Date.now() - NEW_WINDOW_MS) count++
+        }
+        if (active) setIncoming(previous => ({ ...previous, submissions: count }))
+      } catch { if (active) setIncoming(previous => ({ ...previous, submissions: null })) }
+    }
+    void refreshSubmissions()
+    window.addEventListener("focus", refreshSubmissions)
+    return () => { active = false; window.removeEventListener("focus", refreshSubmissions) }
   }, [])
 
   useEffect(() => {
@@ -136,7 +161,7 @@ export default function AdminDashboardPage() {
       </Link>
       <Link href="/admin/submissions" className="rounded-2xl border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-hgnBlue hover:shadow-md">
         <p className="text-xs font-black uppercase tracking-[.18em] text-hgnBlue">New in the last 30 days</p>
-        <div className="mt-2 flex items-end justify-between gap-4"><h2 className="font-serif text-3xl font-bold">Submissions</h2><strong className="text-4xl">{incoming.submissions}</strong></div>
+        <div className="mt-2 flex items-end justify-between gap-4"><h2 className="font-serif text-3xl font-bold">Submissions</h2><strong className="text-4xl">{incoming.submissions ?? "—"}</strong></div>
         <p className="mt-2 text-sm text-slate-600">Items that need editorial or community review.</p>
       </Link>
       <Link href="/admin/reader-accounts" className="rounded-2xl border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-hgnBlue hover:shadow-md">
