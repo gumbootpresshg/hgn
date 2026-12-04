@@ -121,7 +121,7 @@ export default function ContactMessagesPage() {
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <button onClick={() => void load()} className="rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white">Refresh</button>
-        {visible.length ? <><label className="ml-auto flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 text-sm font-semibold"><input type="checkbox" checked={visible.every(item => selected.has(item.id))} onChange={event => setSelected(event.target.checked ? new Set(visible.map(item => item.id)) : new Set())} /> Select all</label>{selectedItems.length ? <><button onClick={() => void updateItems(selectedItems, { read_at: new Date().toISOString(), status: "read" }, "Marked read.")} className="rounded-full border px-4 py-2 text-sm font-semibold">Mark read</button><button onClick={() => void updateItems(selectedItems, { archived_at: new Date().toISOString(), status: "archived" }, "Archived.")} className="rounded-full bg-slate-200 px-4 py-2 text-sm font-semibold">Archive selected</button></> : null}</> : null}
+        {visible.length ? <><label className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-slate-100 px-4 py-2 text-sm font-semibold sm:ml-auto"><input type="checkbox" className="!h-4 !w-4 shrink-0" checked={visible.every(item => selected.has(item.id))} onChange={event => setSelected(event.target.checked ? new Set(visible.map(item => item.id)) : new Set())} /> Select all</label>{selectedItems.length ? <><button onClick={() => void updateItems(selectedItems, { read_at: new Date().toISOString(), status: "read" }, "Marked read.")} className="rounded-full border px-4 py-2 text-sm font-semibold">Mark read</button><button onClick={() => void updateItems(selectedItems, { archived_at: new Date().toISOString(), status: "archived" }, "Archived.")} className="rounded-full bg-slate-200 px-4 py-2 text-sm font-semibold">Archive selected</button></> : null}</> : null}
       </div>
       {message ? <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{message}</p> : null}
     </section>
@@ -132,18 +132,18 @@ export default function ContactMessagesPage() {
       {visible.map(item => {
         const topic = String(item.payload?.topic || "General question");
         const isUnread = !item.read_at;
-        return <article key={item.id} className={`rounded-3xl border bg-white p-6 shadow-sm ${isUnread ? "border-hgnBlue ring-1 ring-hgnBlue/20" : ""}`}>
+        return <article key={item.id} className={`min-w-0 rounded-3xl border bg-white p-4 shadow-sm sm:p-6 ${isUnread ? "border-hgnBlue ring-1 ring-hgnBlue/20" : ""}`}>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex min-w-0 flex-1 items-start gap-3">
-              <input aria-label="Select message" type="checkbox" className="mt-1" checked={selected.has(item.id)} onChange={event => setSelected(current => { const next = new Set(current); event.target.checked ? next.add(item.id) : next.delete(item.id); return next })} />
-              <div><div className="flex flex-wrap items-center gap-2">{isUnread ? <Badge>New</Badge> : null}{item.replied_at ? <Badge colour="emerald">Replied</Badge> : null}{item.priority === "high" ? <Badge colour="amber">Priority</Badge> : null}</div>
+              <input aria-label="Select message" type="checkbox" className="mt-1 !h-5 !w-5 shrink-0" checked={selected.has(item.id)} onChange={event => setSelected(current => { const next = new Set(current); event.target.checked ? next.add(item.id) : next.delete(item.id); return next })} />
+              <div className="min-w-0 flex-1 break-words"><div className="flex flex-wrap items-center gap-2">{isUnread ? <Badge>New</Badge> : null}{item.replied_at ? <Badge colour="emerald">Replied</Badge> : null}{item.priority === "high" ? <Badge colour="amber">Priority</Badge> : null}</div>
                 <h2 className="mt-2 text-2xl font-bold text-hgnNavy">{topic}</h2>
-                <p className="mt-1 text-sm text-slate-600">{item.sender_name || "Unknown sender"} · <a className="font-semibold text-hgnBlue" href={`mailto:${item.sender_email || ""}`}>{item.sender_email || "No email"}</a></p>
+                <p className="mt-1 break-words text-sm text-slate-600">{item.sender_name || "Unknown sender"} · <a className="break-all font-semibold text-hgnBlue" href={`mailto:${item.sender_email || ""}`}>{item.sender_email || "No email"}</a></p>
                 <p className="mt-1 text-xs text-slate-500">Received {item.created_at ? new Date(item.created_at).toLocaleString("en-CA") : "Unknown time"}{item.assigned_to ? ` · Assigned to ${item.assigned_to}` : ""}</p>
               </div>
             </div>
           </div>
-          <div className="mt-5 whitespace-pre-wrap rounded-2xl bg-slate-50 p-5 text-sm leading-7 text-slate-800">{item.message || "No message text."}</div>
+          <div className="mt-5 whitespace-pre-wrap break-words rounded-2xl bg-slate-50 p-4 text-sm leading-7 text-slate-800 sm:p-5">{item.message || "No message text."}</div>
           <div className="mt-5 flex flex-wrap gap-2">
             {!item.replied_at ? <button disabled={working === item.id || !item.sender_email} onClick={() => void startReply(item)} className="rounded-full bg-hgnBlue px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Reply</button> : null}
             {isUnread ? <button disabled={working === item.id} onClick={() => void updateItems([item], { read_at: new Date().toISOString(), status: "read" })} className="rounded-full border px-4 py-2 text-sm font-semibold">Mark read</button> : <button disabled={working === item.id} onClick={() => void updateItems([item], { read_at: null, status: "new" })} className="rounded-full border px-4 py-2 text-sm font-semibold">Mark unread</button>}
