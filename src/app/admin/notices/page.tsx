@@ -41,15 +41,18 @@ export default function NoticesAdminPage() {
   const [filter,setFilter]=useState("active")
   const [q,setQ]=useState("")
   const [busy,setBusy]=useState(false)
+  const [action,setAction]=useState("")
   const [message,setMessage]=useState("")
   const [uploading,setUploading]=useState(false)
   const [uploadProgress,setUploadProgress]=useState(0)
   const restoredDraft=useRef(false)
 
   async function load(){
+    try {
     const r=await fetch("/api/admin/notices",{headers:await authHeaders(),cache:"no-store"})
     const j=await r.json()
-    if(r.ok)setItems(j.notices||[]); else setMessage(j.error||"Could not load notices.")
+    if(r.ok){setItems(j.notices||[]);return true} else {setMessage(j.error||"Could not load notices.");return false}
+    }catch{setMessage("Could not load notices. Check your connection and refresh.");return false}
   }
   useEffect(()=>{
     void load()
@@ -82,21 +85,25 @@ export default function NoticesAdminPage() {
     return hay.includes(q.toLowerCase())
   }),[items,filter,q])
 
-  function edit(n:Notice){setSelected({...n,starts_at:inputDate(n.starts_at),expires_at:inputDate(n.expires_at)});setMessage("")}
+  function edit(n:Notice){if(busy||uploading)return;setSelected({...n,starts_at:inputDate(n.starts_at),expires_at:inputDate(n.expires_at)});setMessage("")}
   function startNew(){
+    if(busy||uploading)return
     setSelected({...empty})
     setMessage("")
     try{window.localStorage.removeItem(DRAFT_KEY)}catch{}
   }
   async function save(status?:string){
-    setBusy(true);setMessage("")
+    if(busy||uploading)return
+    setBusy(true);setAction(status||"save");setMessage("")
+    try {
     const payload={...selected,status:status||selected.status}
     const creating=selected.id==="new"
     const url=creating?"/api/admin/notices":`/api/admin/notices/${selected.id}`
     const r=await fetch(url,{method:creating?"POST":"PUT",headers:{...(await authHeaders()),"Content-Type":"application/json"},body:JSON.stringify(payload)})
     const j=await r.json().catch(()=>({}))
-    if(r.ok){setMessage(creating?"Notice created.":"Notice saved.");await load();setSelected({...empty});try{window.localStorage.removeItem(DRAFT_KEY)}catch{}}else setMessage(j.error||"Could not save notice.")
-    setBusy(false)
+    if(r.ok){const refreshed=await load();setSelected({...empty});try{window.localStorage.removeItem(DRAFT_KEY)}catch{};setMessage(refreshed?(status==="published"?"Notice published.":status==="archived"?"Notice archived.":"Notice draft saved."):"Notice saved, but the list could not be refreshed. Refresh before making further changes.")}else setMessage(j.error||"Could not save notice. Your changes remain in the form.")
+    }catch{setMessage("The save could not be confirmed. Your changes remain here; check the notice list before retrying to avoid duplicates.")}
+    finally{setBusy(false);setAction("")}
   }
   async function uploadAttachment(file: File) {
     if (!file || !file.size) return
@@ -129,9 +136,15 @@ export default function NoticesAdminPage() {
   }
 
   async function remove(n:Notice){
+    if(busy||uploading)return
     if(!confirm(`Delete “${n.title||"this notice"}”? This cannot be undone.`))return
+    setBusy(true);setAction("delete");setMessage("")
+    try{
     const r=await fetch(`/api/admin/notices/${n.id}`,{method:"DELETE",headers:await authHeaders()})
-    if(r.ok){await load();if(selected.id===n.id)setSelected({...empty});setMessage("Notice deleted.")}
+    const j=await r.json().catch(()=>({}))
+    if(r.ok){const refreshed=await load();if(selected.id===n.id)setSelected({...empty});setMessage(refreshed?"Notice deleted.":"Notice deleted, but the list could not be refreshed.")}else setMessage(j.error||"Could not delete this notice.")
+    }catch{setMessage("Deletion could not be confirmed. Refresh the list before retrying.")}
+    finally{setBusy(false);setAction("")}
   }
 
   return <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
@@ -140,7 +153,7 @@ export default function NoticesAdminPage() {
       <div className="mt-2 flex flex-wrap items-end justify-between gap-4"><div><h1 className="font-serif text-5xl font-bold">Notices</h1><p className="mt-2 max-w-3xl text-slate-600">Create, publish, archive and manage community and public notices without going through the reader-submission queue.</p></div><Link href="/notices" className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-black"><Eye size={16}/>View public notices</Link></div>
     </section>
 
-    {message&&<div className="rounded-2xl border bg-white p-4 font-bold">{message}</div>}
+    {(message||busy)&&<div role="status" aria-live="polite" className="rounded-2xl border bg-white p-4 font-bold">{busy?(action==="published"?"Publishing notice…":action==="archived"?"Archiving notice…":action==="delete"?"Deleting notice…":"Saving notice…"):message}</div>}
 
     <div className="grid gap-6 lg:grid-cols-[1fr_1.25fr]">
       <section className="rounded-3xl border bg-white p-5 shadow-sm">
@@ -150,6 +163,7 @@ export default function NoticesAdminPage() {
       </section>
 
       <section className="rounded-3xl border bg-white p-6 shadow-sm">
+        <fieldset disabled={busy || uploading}>
         <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-[.18em] text-hgnBlue">{selected.id==="new"?"New notice":"Edit notice"}</p><h2 className="mt-1 text-3xl font-black">{selected.title||"Untitled Notice"}</h2></div>{selected.id!=="new"&&<button onClick={()=>void remove(selected)} className="rounded-full border border-red-200 p-2 text-red-700 hover:bg-red-50" title="Delete"><Trash2 size={18}/></button>}</div>
         <div className="mt-5 grid gap-4">
           <label className="grid gap-1 text-sm font-bold">Title <span className="font-normal text-slate-500">(optional when the uploaded file contains the full notice)</span><input value={selected.title||""} onChange={e=>setSelected(x=>({...x,title:e.target.value}))} className="rounded-xl border px-3 py-2.5"/></label>
@@ -173,8 +187,9 @@ export default function NoticesAdminPage() {
           </div>
           <label className="grid gap-1 text-sm font-bold">Or paste an attachment URL<input value={selected.attachment_url||""} onChange={e=>setSelected(x=>({...x,attachment_url:e.target.value}))} placeholder="Optional external image or PDF URL" className="rounded-xl border px-3 py-2.5"/></label>
           <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={!!selected.featured} onChange={e=>setSelected(x=>({...x,featured:e.target.checked}))}/> Feature / mark important</label>
-          <p className="text-xs text-slate-500">Your work is saved automatically in this browser while you edit, including if the tab reloads or you switch away and return.</p><div className="flex flex-wrap gap-2 border-t pt-4"><button disabled={busy} onClick={()=>void save("draft")} className="inline-flex items-center gap-2 rounded-full border px-4 py-2 font-black"><Save size={16}/>Save Draft</button><button disabled={busy} onClick={()=>void save("published")} className="hgn-btn-primary">{busy?"Saving…":"Publish"}</button>{selected.id!=="new"&&<button disabled={busy} onClick={()=>void save("archived")} className="inline-flex items-center gap-2 rounded-full border px-4 py-2 font-black"><Archive size={16}/>Archive</button>}</div>
+          <p className="text-xs text-slate-500">Your work is saved automatically in this browser while you edit, including if the tab reloads or you switch away and return.</p><div className="flex flex-wrap gap-2 border-t pt-4"><button disabled={busy} onClick={()=>void save("draft")} className="inline-flex items-center gap-2 rounded-full border px-4 py-2 font-black"><Save size={16}/>{busy && action==="draft"?"Saving…":"Save Draft"}</button><button disabled={busy} onClick={()=>void save("published")} className="hgn-btn-primary">{busy && action==="published"?"Publishing…":"Publish"}</button>{selected.id!=="new"&&<button disabled={busy} onClick={()=>void save("archived")} className="inline-flex items-center gap-2 rounded-full border px-4 py-2 font-black"><Archive size={16}/>{busy && action==="archived"?"Archiving…":"Archive"}</button>}</div>
         </div>
+        </fieldset>
       </section>
     </div>
   </main>
