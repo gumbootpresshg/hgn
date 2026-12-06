@@ -2,6 +2,7 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { fetchPublicEvents } from "@/lib/public-events";
 import { formatEventDateOnly } from "@/lib/event-format";
+import { fetchPublicNotices } from "@/lib/public-notices";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,7 @@ export default async function IslandDailyPage() {
   const [{ data: daily }, { data: events }, { data: notices }, { data: marketplace }] = await Promise.all([
     supabase.from("daily_brief_items").select("*").eq("status", "active").order("priority", { ascending: false }).limit(12),
     fetchPublicEvents(supabase),
-    supabase.from("notices").select("*").eq("status", "published").order("published_at", { ascending: false }).limit(6),
+    fetchPublicNotices(6),
     supabase.from("marketplace_listings").select("*").eq("status", "published").order("published_at", { ascending: false }).limit(6),
   ]);
 

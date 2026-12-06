@@ -7,9 +7,8 @@ import { publicObituaries } from "@/lib/public-obituaries";
 export const dynamic = "force-dynamic";
 
 export default async function TodayPage() {
-  const [{ data: events }, { data: notices }, { data: obits }, { data: alerts }] = await Promise.all([
+  const [{ data: events }, { data: obits }, { data: alerts }] = await Promise.all([
     fetchPublicEvents(supabase),
-    supabase.from("notices").select("*").in("status", ["approved", "published"]).order("created_at", { ascending: false }).limit(5),
     publicObituaries(4),
     supabase.from("daily_desk_items").select("*").eq("status", "open").order("created_at", { ascending: false }).limit(5),
   ]);

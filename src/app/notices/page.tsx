@@ -1,20 +1,12 @@
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
+import { fetchPublicNotices } from "@/lib/public-notices";
 import { nonNewsPageMetadata } from "@/lib/page-metadata";
 
 export const dynamic = "force-dynamic";
 export const metadata = nonNewsPageMetadata("Public Notices", "Community announcements, service updates and public notices for Haida Gwaii.", "/notices");
 
 export default async function NoticesPage() {
-  const { data: notices } = await supabase
-    .from("notices")
-    .select("*")
-    .eq("status", "published")
-    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
-    .order("featured", { ascending: false })
-    .order("published_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false })
-    .limit(80);
+  const { data: notices } = await fetchPublicNotices();
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10">
@@ -37,7 +29,7 @@ export default async function NoticesPage() {
         {notices?.length ? notices.map((notice) => (
           <article key={notice.id} className="rounded-2xl border bg-white p-5 shadow-sm">
             <div className="text-xs font-black uppercase tracking-wide text-hgnBlue">{notice.type || notice.category || "Notice"}</div>
-            <h2 className="mt-2 text-2xl font-black text-slate-950">{notice.title || notice.name || "Notice"}</h2>
+            <h2 className="mt-2 text-2xl font-black text-slate-950">{notice.title || "Notice"}</h2>
             <p className="mt-2 text-sm text-slate-500">{[notice.organization, notice.town || "Haida Gwaii"].filter(Boolean).join(" · ")}</p>
             <p className="mt-3 whitespace-pre-wrap text-slate-700">{notice.body || notice.message || notice.details || notice.notice}</p>
             {notice.attachment_url && !String(notice.attachment_url).toLowerCase().includes('.pdf') && <a href={notice.attachment_url} target="_blank" rel="noreferrer" className="mt-4 block overflow-hidden rounded-xl border bg-slate-50"><img src={notice.attachment_url} alt={`${notice.title || "Notice"} attachment`} className="max-h-[520px] w-full object-contain"/></a>}
