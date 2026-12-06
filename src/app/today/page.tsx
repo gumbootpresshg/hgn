@@ -2,6 +2,7 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { fetchPublicEvents } from "@/lib/public-events";
 import { formatEventDateTime } from "@/lib/event-format";
+import { publicObituaries } from "@/lib/public-obituaries";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,7 @@ export default async function TodayPage() {
   const [{ data: events }, { data: notices }, { data: obits }, { data: alerts }] = await Promise.all([
     fetchPublicEvents(supabase),
     supabase.from("notices").select("*").in("status", ["approved", "published"]).order("created_at", { ascending: false }).limit(5),
-    supabase.from("obituaries").select("*").in("status", ["approved", "published"]).order("published_at", { ascending: false }).limit(4),
+    publicObituaries(4),
     supabase.from("daily_desk_items").select("*").eq("status", "open").order("created_at", { ascending: false }).limit(5),
   ]);
 

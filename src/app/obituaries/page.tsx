@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { pageMetadata } from "@/lib/page-metadata";
 import { supabase } from "@/lib/supabase";
+import { publicObituaries } from "@/lib/public-obituaries";
 
 export const metadata = pageMetadata("Obituaries", "Remembering people from Haida Gwaii and sharing obituary notices.", "/obituaries");
 export const revalidate = 60;
@@ -13,7 +14,7 @@ function dateValue(item: { published_at?: string | null; death_date?: string | n
 
 export default async function ObituariesPage() {
   const [{ data: obituaryRows, error: obituaryError }, { data: articleRows, error: articleError }] = await Promise.all([
-    supabase.from("obituaries").select("*").in("status", publicStatuses).order("published_at", { ascending: false }).order("created_at", { ascending: false }).limit(100),
+    publicObituaries(100),
     // Older HGN entries may have been published through the regular article editor.
     supabase.from("articles").select("id,title,slug,excerpt,image_url,published_at,created_at").eq("status", "published").or("category.ilike.%obituar%,subcategory.ilike.%obituar%,section.ilike.%obituar%").order("published_at", { ascending: false }).limit(100),
   ]);

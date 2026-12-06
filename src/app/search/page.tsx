@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { supabase } from "@/lib/supabase"
 import { nonNewsPageMetadata } from "@/lib/page-metadata"
+import { publicObituaries } from "@/lib/public-obituaries"
 export const revalidate=0
 export const metadata = { ...nonNewsPageMetadata("Search", "Search Haida Gwaii News articles, community information and writers.", "/search"), robots: { index: false, follow: false } }
 function cleanQ(q:string){return q.replace(/[,%()]/g,' ').replace(/\s+/g,' ').trim()}
@@ -8,7 +9,7 @@ export default async function SearchPage({searchParams}:{searchParams?:Promise<{
   supabase.from('articles').select('id,title,slug,excerpt,body,published_at').in('status',['published','approved','public','live','active']).or(`title.ilike.${like},body.ilike.${like},excerpt.ilike.${like}`).order('published_at',{ascending:false,nullsFirst:false}).limit(30),
   supabase.from('hgn_site_pages').select('id,title,slug,description').eq('status','published').eq('visibility','public').or(`title.ilike.${like},description.ilike.${like}`).limit(20),
   supabase.from('event_submissions').select('id,title,description,start_date,location,community').eq('status','approved').or(`title.ilike.${like},description.ilike.${like},location.ilike.${like},community.ilike.${like}`).limit(20),
-  supabase.from('obituaries').select('id,name,body,published_at').in('status',['approved','published']).or(`name.ilike.${like},body.ilike.${like}`).limit(20),
+  publicObituaries(100),
   supabase.from('notices').select('id,title,name,message,created_at').in('status',['approved','published']).or(`title.ilike.${like},name.ilike.${like},message.ilike.${like}`).limit(20),
   supabase.from('digital_editions').select('id,title,issue_date,description,pdf_url').eq('status','published').or(`title.ilike.${like},description.ilike.${like}`).limit(20),
   supabase.from('hgn_authors').select('id,name,slug,short_bio').eq('is_active',true).or(`name.ilike.${like},short_bio.ilike.${like}`).limit(20),
@@ -16,7 +17,7 @@ export default async function SearchPage({searchParams}:{searchParams?:Promise<{
   {title:'Stories',items:(articles.data||[]).map((x:any)=>({...x,href:`/articles/${x.slug}`,summary:x.excerpt||String(x.body||'').replace(/<[^>]+>/g,' ').slice(0,160)}))},
   {title:'Pages',items:(pages.data||[]).map((x:any)=>({...x,href:`/pages/${x.slug}`,summary:x.description}))},
   {title:'Events',items:(events.data||[]).map((x:any)=>({...x,href:'/events',summary:[x.start_date,x.location,x.community,x.description].filter(Boolean).join(' · ')}))},
-  {title:'Obituaries',items:(obits.data||[]).map((x:any)=>({title:x.name,href:'/obituaries',summary:String(x.body||'').slice(0,160)}))},
+  {title:'Obituaries',items:(obits.data||[]).filter((x:any)=>`${x.name||''} ${x.full_name||''} ${x.tribute||x.details||x.notice||''}`.toLowerCase().includes(q.toLowerCase())).slice(0,20).map((x:any)=>({title:x.full_name||x.name,href:'/obituaries',summary:String(x.tribute||x.details||x.notice||'').slice(0,160)}))},
   {title:'Notices',items:(notices.data||[]).map((x:any)=>({title:x.title||x.name||'Notice',href:'/notices',summary:String(x.message||'').slice(0,160)}))},
   {title:'Archive editions',items:(editions.data||[]).map((x:any)=>({title:x.title,href:x.pdf_url||'/digital-paper',summary:[x.issue_date,x.description].filter(Boolean).join(' · ')}))},
   {title:'Writers',items:(authors.data||[]).map((x:any)=>({title:x.name,href:`/authors/${x.slug}`,summary:x.short_bio}))},
