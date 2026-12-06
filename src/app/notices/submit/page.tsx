@@ -20,8 +20,6 @@ export default function SubmitNoticePage() {
       contact_email: String(f.get("contact_email") || ""),
       contact_phone: String(f.get("contact_phone") || ""),
       status: "pending",
-      monthly_rate_cad: 100,
-      payment_status: "unpaid",
       requires_approval: true,
     });
     if (error) alert(error.message); else setOk("Notice request submitted for approval. Public Notices are $100/month online; HGN will follow up about payment and placement details.");
