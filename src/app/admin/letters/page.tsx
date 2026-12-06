@@ -22,6 +22,7 @@ export default function AdminLettersPage() {
   const [letters, setLetters] = useState<LetterDraft[]>([])
   const [loading, setLoading] = useState(true)
   const [workingId, setWorkingId] = useState("")
+  const [workingAction, setWorkingAction] = useState("")
   const [message, setMessage] = useState("")
 
   async function load() {
@@ -58,12 +59,15 @@ export default function AdminLettersPage() {
   }
 
   async function saveInbox(letter: LetterDraft, status?: "pending" | "approved" | "rejected") {
+    if (workingId) return
     setWorkingId(letter.id)
+    setWorkingAction(status || "save")
     setMessage("")
 
     const nextStatus = status || letter.status || "pending"
 
-    const { error } = await supabase
+    try {
+    const { data, error } = await supabase
       .from("submission_inbox")
       .update({
         title: letter.edited_subject || letter.title,
@@ -74,26 +78,30 @@ export default function AdminLettersPage() {
         updated_at: new Date().toISOString(),
       })
       .eq("id", letter.id)
+      .select("id,status").maybeSingle()
 
     if (error) {
       setMessage(error.message)
-    } else {
-      await load()
-    }
-
-    setWorkingId("")
+    } else if (!data) setMessage("Letter was not updated. Check permissions and refresh.")
+    else { updateLocal(letter.id, { status: data.status, title: letter.edited_subject || letter.title, message: letter.edited_body || letter.message }); setMessage(status ? `Letter marked ${data.status}. This does not change an already published copy.` : "Letter edits saved.") }
+    } catch { setMessage("The save could not be confirmed. Check the letter before retrying.") }
+    finally { setWorkingId(""); setWorkingAction("") }
   }
 
   async function publish(letter: LetterDraft) {
+    if (workingId) return
     setWorkingId(letter.id)
+    setWorkingAction("publish")
     setMessage("")
 
     if (!letter.community || !letter.community.trim()) {
       setMessage("Community is required before publishing.")
       setWorkingId("")
+      setWorkingAction("")
       return
     }
 
+    try {
     const publishedAt = new Date().toISOString()
 
     const publishPayload = {
@@ -142,11 +150,10 @@ export default function AdminLettersPage() {
 
     if (letterError) {
       setMessage(letterError.message)
-      setWorkingId("")
       return
     }
 
-    const { error: inboxError } = await supabase
+    const { data: inboxUpdated, error: inboxError } = await supabase
       .from("submission_inbox")
       .update({
         title: letter.edited_subject || letter.title,
@@ -157,33 +164,38 @@ export default function AdminLettersPage() {
         updated_at: publishedAt,
       })
       .eq("id", letter.id)
+      .select("id").maybeSingle()
 
-    if (inboxError) {
-      setMessage(inboxError.message)
+    if (inboxError || !inboxUpdated) {
+      setMessage(`The public letter was saved, but its inbox status was not updated: ${inboxError?.message || "no record was updated"}. Check the published letter before retrying.`)
     } else {
-      await load()
+      updateLocal(letter.id, { status: "approved", title: letter.edited_subject || letter.title, message: letter.edited_body || letter.message })
+      setMessage("Letter approved and published.")
     }
-
-    setWorkingId("")
+    } catch { setMessage("Publication could not be confirmed. Check the public Letters page before retrying.") }
+    finally { setWorkingId(""); setWorkingAction("") }
   }
 
   async function deleteLetter(letter: LetterDraft) {
+    if (workingId) return
     const ok = window.confirm("Delete this letter submission and any published copy?")
     if (!ok) return
 
     setWorkingId(letter.id)
+    setWorkingAction("delete")
     setMessage("")
-
-    await supabase.from("letters_to_editor").delete().eq("submission_id", letter.id)
+    try {
+    const published = await supabase.from("letters_to_editor").delete().eq("submission_id", letter.id)
+    if (published.error) { setMessage(`Published copy could not be removed: ${published.error.message}. The submission was kept.`); return }
     const { error } = await supabase.from("submission_inbox").delete().eq("id", letter.id)
 
     if (error) {
-      setMessage(error.message)
+      setMessage(`The published-copy delete was requested, but the submission could not be deleted: ${error.message}. Check both lists before retrying.`)
     } else {
-      await load()
+      setLetters(current => current.filter(item => item.id !== letter.id)); setMessage("Letter submission deleted. Any matching published copies were requested for deletion.")
     }
-
-    setWorkingId("")
+    } catch { setMessage("Deletion could not be confirmed. Check the submissions and public letters before retrying.") }
+    finally { setWorkingId(""); setWorkingAction("") }
   }
 
   return (
@@ -203,7 +215,7 @@ export default function AdminLettersPage() {
           Refresh
         </button>
         {message ? (
-          <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <p role="status" aria-live="polite" className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             {message}
           </p>
         ) : null}
@@ -217,6 +229,7 @@ export default function AdminLettersPage() {
         <section className="space-y-5">
           {letters.map((letter) => (
             <article key={letter.id} className="rounded-3xl border bg-white p-6 shadow-sm">
+              <fieldset disabled={workingId === letter.id}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-bold">{letter.title || "Letter to the Editor"}</h2>
@@ -271,41 +284,42 @@ export default function AdminLettersPage() {
 
               <div className="mt-5 flex flex-wrap gap-2">
                 <button
-                  disabled={workingId === letter.id}
+                  disabled={Boolean(workingId)}
                   onClick={() => saveInbox(letter)}
                   className="rounded-full bg-slate-800 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50"
                 >
-                  Save edits
+                  {workingId === letter.id && workingAction === "save" ? "Saving…" : "Save edits"}
                 </button>
                 <button
-                  disabled={workingId === letter.id}
+                  disabled={Boolean(workingId)}
                   onClick={() => publish(letter)}
                   className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50"
                 >
-                  Approve & publish
+                  {workingId === letter.id && workingAction === "publish" ? "Publishing…" : "Approve & publish"}
                 </button>
                 <button
-                  disabled={workingId === letter.id}
+                  disabled={Boolean(workingId)}
                   onClick={() => saveInbox(letter, "pending")}
                   className="rounded-full bg-slate-200 px-4 py-2 text-xs font-bold uppercase tracking-wide text-slate-700 disabled:opacity-50"
                 >
-                  Pending
+                  {workingId === letter.id && workingAction === "pending" ? "Saving…" : "Pending"}
                 </button>
                 <button
-                  disabled={workingId === letter.id}
+                  disabled={Boolean(workingId)}
                   onClick={() => saveInbox(letter, "rejected")}
                   className="rounded-full bg-amber-500 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50"
                 >
-                  Reject
+                  {workingId === letter.id && workingAction === "rejected" ? "Rejecting…" : "Reject"}
                 </button>
                 <button
-                  disabled={workingId === letter.id}
+                  disabled={Boolean(workingId)}
                   onClick={() => deleteLetter(letter)}
                   className="rounded-full bg-red-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50"
                 >
-                  Delete
+                  {workingId === letter.id && workingAction === "delete" ? "Deleting…" : "Delete"}
                 </button>
               </div>
+              </fieldset>
             </article>
           ))}
         </section>
