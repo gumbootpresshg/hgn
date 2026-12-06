@@ -12,6 +12,7 @@ export default function EditEventSubmissionPage() {
   const [item, setItem] = useState<EventSubmission | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [action, setAction] = useState("")
   const [message, setMessage] = useState("")
 
   async function load() {
@@ -31,10 +32,11 @@ export default function EditEventSubmissionPage() {
   }
 
   async function save(status?: string) {
-    if (!item) return
+    if (!item || saving) return
+    setAction(status || "save")
     setSaving(true)
     setMessage("")
-
+    try {
     const { error } = await supabase
       .from("event_submissions")
       .update({
@@ -59,15 +61,17 @@ export default function EditEventSubmissionPage() {
       .eq("id", item.id)
 
     if (error) setMessage(error.message)
-    else setMessage("Saved.")
-    setSaving(false)
+    else { setItem(current => current ? { ...current, status: status || current.status } : current); setMessage(status === "pending" ? "Marked pending review; this does not remove an already published event." : status === "rejected" ? "Submission rejected; this does not remove an already published event." : "Submission saved.") }
+    } catch { setMessage("Could not save the submission. Check your connection and try again.") }
+    finally { setSaving(false) }
   }
 
   async function approveAndPublish() {
-    if (!item) return
+    if (!item || saving) return
+    setAction("publish")
     setSaving(true)
     setMessage("")
-
+    try {
     const startDate = item.start_date || item.event_date || null
     const payload = {
       title: item.title,
@@ -131,13 +135,14 @@ export default function EditEventSubmissionPage() {
       })
       .eq("id", item.id)
 
-    if (error) setMessage(error.message)
+    if (error) { setItem(current => current ? { ...current, published_event_id: eventId } : current); setMessage(`The public event was saved, but the submission could not be linked: ${error.message}. Do not publish again before checking the event list.`) }
     else {
       setMessage("Approved and published.")
       await load()
     }
 
-    setSaving(false)
+    } catch { setMessage("Publishing could not be confirmed. Check the calendar before trying again to avoid creating a duplicate.") }
+    finally { setSaving(false) }
   }
 
   if (loading) return <main className="px-6 py-10">Loading...</main>
@@ -152,7 +157,7 @@ export default function EditEventSubmissionPage() {
 
       <section className="rounded-3xl border bg-white p-8 shadow-sm">
         <h1 className="text-4xl font-bold tracking-tight">Edit Event Submission</h1>
-        {message ? <p className="mt-4 rounded-2xl bg-slate-100 p-4 text-sm">{message}</p> : null}
+        {message ? <p role="status" aria-live="polite" className="mt-4 rounded-2xl bg-slate-100 p-4 text-sm">{message}</p> : null}
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <Field label="Event title" value={item.title || ""} onChange={(v) => patch("title", v)} />
@@ -169,7 +174,7 @@ export default function EditEventSubmissionPage() {
         </div>
 
         <label className="mt-4 flex items-center gap-2 rounded-2xl border p-4 text-sm font-bold">
-          <input type="checkbox" checked={Boolean(item.is_all_day)} onChange={(e) => setItem((current) => current ? { ...current, is_all_day: e.target.checked } : current)} />
+          <input type="checkbox" className="!h-4 !w-4 shrink-0" checked={Boolean(item.is_all_day)} onChange={(e) => setItem((current) => current ? { ...current, is_all_day: e.target.checked } : current)} />
           All-day event
         </label>
 
@@ -186,10 +191,10 @@ export default function EditEventSubmissionPage() {
         </label>
 
         <div className="mt-6 flex flex-wrap gap-2">
-          <button disabled={saving} onClick={() => save()} className="rounded-full bg-slate-800 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">Save</button>
-          <button disabled={saving} onClick={approveAndPublish} className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">Approve & publish</button>
-          <button disabled={saving} onClick={() => save("pending")} className="rounded-full bg-slate-200 px-4 py-2 text-xs font-bold uppercase tracking-wide text-slate-700 disabled:opacity-50">Pending</button>
-          <button disabled={saving} onClick={() => save("rejected")} className="rounded-full bg-amber-500 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">Reject</button>
+          <button disabled={saving} onClick={() => save()} className="rounded-full bg-slate-800 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">{saving && action === "save" ? "Saving…" : "Save"}</button>
+          <button disabled={saving} onClick={approveAndPublish} className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">{saving && action === "publish" ? "Publishing…" : "Approve & publish"}</button>
+          <button disabled={saving} onClick={() => save("pending")} className="rounded-full bg-slate-200 px-4 py-2 text-xs font-bold uppercase tracking-wide text-slate-700 disabled:opacity-50">{saving && action === "pending" ? "Saving…" : "Pending"}</button>
+          <button disabled={saving} onClick={() => save("rejected")} className="rounded-full bg-amber-500 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">{saving && action === "rejected" ? "Saving…" : "Reject"}</button>
         </div>
       </section>
     </main>

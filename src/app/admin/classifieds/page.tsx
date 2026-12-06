@@ -170,5 +170,5 @@ function StatusTab({ label, count, active, tone, onClick }: { label: string; cou
     rose: active ? "border-rose-500 bg-rose-50" : "border-transparent bg-white hover:border-rose-300",
     slate: active ? "border-slate-800 bg-slate-100" : "border-transparent bg-white hover:border-slate-300",
   }
-  return <button onClick={onClick} className={`rounded-2xl border-2 p-5 text-left shadow-sm transition ${tones[tone]}`}><span className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">{label}</span><strong className="mt-2 block text-4xl font-black text-slate-950">{count}</strong></button>
+  return <button onClick={onClick} aria-pressed={active} className={`rounded-2xl border-2 p-5 text-left shadow-sm transition ${tones[tone]}`}><span className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">{label}</span><strong className="mt-2 block text-4xl font-black text-slate-950">{count}</strong></button>
 }
