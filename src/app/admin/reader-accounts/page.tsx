@@ -68,7 +68,7 @@ export default function ReaderAccountsPage() {
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(result.error || "Could not complete that action.")
       setEditing(null)
-      if (kind === "delete") { setMessage("Account deleted. Some related records may remain or have been unlinked."); await load(); setMessage("") }
+      if (kind === "delete") { await load(); setMessage("Account deleted. Some related records may remain or have been unlinked.") }
       else {
         setResendResult({ id: account.id, text: kind === "password_reset" ? "Password reset requested. Delivery is not guaranteed; ask the reader to check their inbox and spam folder." : kind === "edit" ? "Profile saved." : kind === "pause" ? "Account paused. Existing sessions may remain active until their access tokens expire." : "Account restored." })
         await load()

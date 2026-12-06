@@ -29,7 +29,6 @@ export default function ContactMessagesPage() {
 
   async function load() {
     setLoading(true);
-    setMessage("");
     const [{ data: auth }, { data, error }] = await Promise.all([
       supabase.auth.getUser(),
       supabase.from("submission_inbox").select("*").eq("submission_type", "contact_message").order("created_at", { ascending: false }).limit(300),
@@ -65,9 +64,9 @@ export default function ContactMessagesPage() {
     const { error } = await supabase.from("submission_inbox").update({ ...values, updated_at: new Date().toISOString() }).in("id", ids);
     if (error) setMessage(error.message);
     else {
-      if (success) setMessage(success);
       setSelected(new Set());
       await load();
+      setMessage(success || "Message updated.");
     }
     setWorking("");
   }
@@ -91,7 +90,7 @@ export default function ContactMessagesPage() {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) setMessage(result.error || "Reply could not be sent.");
-    else { setMessage(`Reply sent to ${item.sender_email}.`); setReplyingId(""); setReplyBody(""); await load(); }
+    else { setReplyingId(""); setReplyBody(""); await load(); setMessage(`Reply sent to ${item.sender_email}.`); }
     setWorking("");
   }
 
@@ -104,7 +103,7 @@ export default function ContactMessagesPage() {
     const response = await fetch(`/api/admin/contact/${encodeURIComponent(item.id)}/delete`, { method: "DELETE", headers: { authorization: `Bearer ${token}` } });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) setMessage(result.error || "Message could not be deleted.");
-    else { setMessage("Message deleted."); await load(); }
+    else { await load(); setMessage("Message deleted."); }
     setWorking("");
   }
 
@@ -123,7 +122,7 @@ export default function ContactMessagesPage() {
         <button onClick={() => void load()} className="rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white">Refresh</button>
         {visible.length ? <><label className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-slate-100 px-4 py-2 text-sm font-semibold sm:ml-auto"><input type="checkbox" className="!h-4 !w-4 shrink-0" checked={visible.every(item => selected.has(item.id))} onChange={event => setSelected(event.target.checked ? new Set(visible.map(item => item.id)) : new Set())} /> Select all</label>{selectedItems.length ? <><button onClick={() => void updateItems(selectedItems, { read_at: new Date().toISOString(), status: "read" }, "Marked read.")} className="rounded-full border px-4 py-2 text-sm font-semibold">Mark read</button><button onClick={() => void updateItems(selectedItems, { archived_at: new Date().toISOString(), status: "archived" }, "Archived.")} className="rounded-full bg-slate-200 px-4 py-2 text-sm font-semibold">Archive selected</button></> : null}</> : null}
       </div>
-      {message ? <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{message}</p> : null}
+      {message ? <p role="status" aria-live="polite" className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{message}</p> : null}
     </section>
 
     {loading ? <p className="rounded-2xl border bg-white p-6">Loading messages...</p> : null}

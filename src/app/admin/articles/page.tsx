@@ -15,12 +15,12 @@ export default function AdminArticlesPage() {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [refresh, setRefresh] = useState(0)
+  const [workingId, setWorkingId] = useState<string | null>(null)
 
   useEffect(() => {
     let current = true
     async function load() {
       setLoading(true)
-      setMessage("")
       setArticles([])
       let query = supabase.from("articles").select("*", { count: "exact" })
       if (view !== "all") query = query.eq("status", view)
@@ -44,8 +44,12 @@ export default function AdminArticlesPage() {
   }
 
   async function toggleFeatured(article: any) {
+    if (workingId) return
+    setWorkingId(article.id)
+    setMessage("")
     const currentlyFeatured = Boolean(article.is_featured || article.featured)
 
+    try {
     const { error } = await supabase
       .from("articles")
       .update({
@@ -62,6 +66,8 @@ export default function AdminArticlesPage() {
       setMessage(!currentlyFeatured ? "Article featured." : "Article unfeatured.")
       setRefresh((value) => value + 1)
     }
+    } catch { setMessage("Could not update the featured story. Please try again.") }
+    finally { setWorkingId(null) }
   }
 
   return (
@@ -149,13 +155,15 @@ export default function AdminArticlesPage() {
 
                   <button
                     onClick={() => toggleFeatured(article)}
+                    disabled={Boolean(workingId)}
+                    aria-pressed={featured}
                     className={
                       featured
                         ? "rounded-full bg-red-600 px-4 py-2 text-xs font-black uppercase tracking-wide text-white"
                         : "rounded-full bg-slate-950 px-4 py-2 text-xs font-black uppercase tracking-wide text-white"
                     }
                   >
-                    {featured ? "Unfeature" : "Feature"}
+                    {workingId === article.id ? "Saving…" : featured ? "Unfeature" : "Feature"}
                   </button>
                 </div>
               </div>
