@@ -13,10 +13,10 @@ export default function AdminAdsPage() {
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState("")
   const [working, setWorking] = useState("")
+  const [action, setAction] = useState("")
 
   async function load() {
     setLoading(true)
-    setMessage("")
 
     const [adsRes, placementsRes] = await Promise.all([
       supabase.from("ads").select("*").order("placement_key").order("sort_order"),
@@ -30,11 +30,15 @@ export default function AdminAdsPage() {
     setAds(adsRes.data || [])
     setPlacements(placementsRes.data || [])
     setLoading(false)
+    return !adsRes.error && !placementsRes.error
   }
 
   useEffect(() => { load() }, [])
 
   async function createAd() {
+    if (working) return
+    setWorking("new"); setAction("create"); setMessage("")
+    try {
     const placement = placements[0]?.placement_key || "site_top"
     const { data, error } = await supabase
       .from("ads")
@@ -49,31 +53,40 @@ export default function AdminAdsPage() {
 
     if (error) setMessage(error.message)
     else window.location.href = `/admin/ads/${data.id}`
+    } catch { setMessage("Could not confirm ad creation. Refresh the list before trying again.") }
+    finally { setWorking(""); setAction("") }
   }
 
   async function updateStatus(ad: Ad, status: string) {
-    setWorking(ad.id)
-    const { error } = await supabase
+    if (working) return
+    setWorking(ad.id); setAction(status); setMessage("")
+    try {
+    const { data, error } = await supabase
       .from("ads")
       .update({ status, updated_at: new Date().toISOString() })
       .eq("id", ad.id)
+      .select("id,status").maybeSingle()
 
     if (error) setMessage(error.message)
-    else await load()
-
-    setWorking("")
+    else if (!data) setMessage("The ad could not be updated. Check your permissions and refresh.")
+    else { const refreshed = await load(); setMessage(refreshed ? `Ad status updated to ${data.status}.` : `Ad status updated to ${data.status}, but the list could not be refreshed.`) }
+    } catch { setMessage("Could not confirm the update. Refresh and check the status before retrying.") }
+    finally { setWorking(""); setAction("") }
   }
 
   async function deleteAd(ad: Ad) {
+    if (working) return
     if (!window.confirm("Delete this ad?")) return
-    setWorking(ad.id)
+    setWorking(ad.id); setAction("delete"); setMessage("")
 
-    const { error } = await supabase.from("ads").delete().eq("id", ad.id)
+    try {
+    const { data, error } = await supabase.from("ads").delete().eq("id", ad.id).select("id").maybeSingle()
 
     if (error) setMessage(error.message)
-    else await load()
-
-    setWorking("")
+    else if (!data) setMessage("The ad could not be deleted. Check your permissions and refresh.")
+    else { const refreshed = await load(); setMessage(refreshed ? "Ad deleted." : "Ad deleted, but the list could not be refreshed.") }
+    } catch { setMessage("Could not confirm deletion. Refresh the list before trying again.") }
+    finally { setWorking(""); setAction("") }
   }
 
   return (
@@ -83,11 +96,11 @@ export default function AdminAdsPage() {
         <h1 className="mt-3 text-4xl font-bold tracking-tight">Ad Manager</h1>
         <p className="mt-3 text-slate-600">Create, edit, place, activate, pause, and delete ads/banners.</p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <button onClick={createAd} className="rounded-full bg-slate-950 px-5 py-2 text-sm font-semibold text-white">Create ad</button>
+          <button disabled={Boolean(working)} onClick={createAd} className="rounded-full bg-slate-950 px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">{action === "create" ? "Creating…" : "Create ad"}</button>
           <Link href="/admin/ads/placements" className="rounded-full bg-slate-100 px-5 py-2 text-sm font-semibold text-slate-700">Placements</Link>
           <button onClick={load} className="rounded-full bg-slate-100 px-5 py-2 text-sm font-semibold text-slate-700">Refresh</button>
         </div>
-        {message ? <p className="mt-4 rounded-2xl border bg-amber-50 p-4 text-sm text-amber-900">{message}</p> : null}
+        {message ? <p role="status" aria-live="polite" className="mt-4 rounded-2xl border bg-amber-50 p-4 text-sm text-amber-900">{message}</p> : null}
       </section>
 
       {loading ? <p className="rounded-2xl border bg-white p-6">Loading ads...</p> : ads.length === 0 ? (
@@ -111,10 +124,10 @@ export default function AdminAdsPage() {
 
               <div className="mt-5 flex flex-wrap gap-2">
                 <Link href={`/admin/ads/${ad.id}`} className="rounded-full bg-slate-800 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white">Edit</Link>
-                <button disabled={working === ad.id} onClick={() => updateStatus(ad, "active")} className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">Activate</button>
-                <button disabled={working === ad.id} onClick={() => updateStatus(ad, "paused")} className="rounded-full bg-slate-200 px-4 py-2 text-xs font-bold uppercase tracking-wide text-slate-700 disabled:opacity-50">Pause</button>
-                <button disabled={working === ad.id} onClick={() => updateStatus(ad, "draft")} className="rounded-full bg-amber-500 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">Draft</button>
-                <button disabled={working === ad.id} onClick={() => deleteAd(ad)} className="rounded-full bg-red-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">Delete</button>
+                <button disabled={Boolean(working) || ad.status === "active"} onClick={() => updateStatus(ad, "active")} className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">{working === ad.id && action === "active" ? "Activating…" : ad.status === "active" ? "Active" : "Activate"}</button>
+                <button disabled={Boolean(working) || ad.status === "paused"} onClick={() => updateStatus(ad, "paused")} className="rounded-full bg-slate-200 px-4 py-2 text-xs font-bold uppercase tracking-wide text-slate-700 disabled:opacity-50">{working === ad.id && action === "paused" ? "Pausing…" : ad.status === "paused" ? "Paused" : "Pause"}</button>
+                <button disabled={Boolean(working) || ad.status === "draft"} onClick={() => updateStatus(ad, "draft")} className="rounded-full bg-amber-500 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">{working === ad.id && action === "draft" ? "Saving…" : "Draft"}</button>
+                <button disabled={Boolean(working)} onClick={() => deleteAd(ad)} className="rounded-full bg-red-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">{working === ad.id && action === "delete" ? "Deleting…" : "Delete"}</button>
               </div>
             </article>
           ))}

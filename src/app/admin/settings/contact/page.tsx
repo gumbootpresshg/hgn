@@ -46,6 +46,7 @@ export default function ContactSettingsPage() {
   const [settings, setSettings] = useState<Settings>(emptySettings);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -57,20 +58,24 @@ export default function ContactSettingsPage() {
   async function load() {
     setLoading(true);
     setError("");
+    try {
     const accessToken = await token();
     const response = await fetch("/api/admin/contact-settings", { headers: { authorization: `Bearer ${accessToken}` } });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) setError(result.error || "Could not load contact settings.");
-    else setSettings({ ...emptySettings, ...(result.settings || {}) });
-    setLoading(false);
+    else { setSettings({ ...emptySettings, ...(result.settings || {}) }); setLoaded(true); }
+    } catch { setError("Could not load contact settings. Refresh the page to retry."); }
+    finally { setLoading(false); }
   }
 
   useEffect(() => { load(); }, []);
 
   async function save() {
+    if (!loaded || saving) return;
     setSaving(true);
     setMessage("");
     setError("");
+    try {
     const accessToken = await token();
     const response = await fetch("/api/admin/contact-settings", {
       method: "PUT",
@@ -83,7 +88,8 @@ export default function ContactSettingsPage() {
       setSettings({ ...emptySettings, ...(result.settings || settings) });
       setMessage("Contact and notification settings saved.");
     }
-    setSaving(false);
+    } catch { setError("Could not confirm the save. Your edits remain here; refresh and check the saved settings before retrying."); }
+    finally { setSaving(false); }
   }
 
   if (loading) return <main className="mx-auto max-w-5xl px-4 py-10">Loading contact settings...</main>;
@@ -131,7 +137,7 @@ export default function ContactSettingsPage() {
         {message ? <p className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-900">{message}</p> : null}
         {error ? <p className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-900">{error}</p> : null}
 
-        <button onClick={save} disabled={saving} className="mt-6 rounded-full bg-hgnNavy px-6 py-3 font-bold text-white disabled:opacity-50">{saving ? "Saving..." : "Save settings"}</button>
+        <button onClick={save} disabled={saving || !loaded} className="mt-6 rounded-full bg-hgnNavy px-6 py-3 font-bold text-white disabled:opacity-50">{saving ? "Saving..." : "Save settings"}</button>
       </section>
     </main>
   );

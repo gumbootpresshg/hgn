@@ -18,6 +18,7 @@ export default function PublishingSettingsPage() {
   const [settings, setSettings] = useState(defaults);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -31,21 +32,26 @@ export default function PublishingSettingsPage() {
 
   useEffect(() => {
     (async () => {
+      try {
       const response = await fetch("/api/admin/publishing-settings", { headers: await authHeaders() });
       const result = await response.json();
-      if (response.ok) setSettings({ ...defaults, ...(result.settings || {}) });
+      if (response.ok) { setSettings({ ...defaults, ...(result.settings || {}) }); setLoaded(true); }
       else setError(result.error || "Could not load publishing settings.");
-      setLoading(false);
+      } catch { setError("Could not load publishing settings. Refresh the page to retry."); }
+      finally { setLoading(false); }
     })();
   }, []);
 
   async function save() {
+    if (!loaded || saving) return;
     setSaving(true); setMessage(""); setError("");
+    try {
     const response = await fetch("/api/admin/publishing-settings", { method: "PUT", headers: { ...(await authHeaders()), "Content-Type": "application/json" }, body: JSON.stringify(settings) });
     const result = await response.json();
     if (response.ok) { setSettings({ ...defaults, ...(result.settings || settings) }); setMessage("Publishing date and time settings saved."); }
     else setError(result.error || "Could not save publishing settings.");
-    setSaving(false);
+    } catch { setError("Could not confirm the save. Your edits remain here; refresh and check the saved settings before retrying."); }
+    finally { setSaving(false); }
   }
 
   if (loading) return <main className="mx-auto max-w-4xl px-4 py-10">Loading publishing settings...</main>;
@@ -79,9 +85,9 @@ export default function PublishingSettingsPage() {
         </label>
       </div>
       <div className="rounded-2xl bg-slate-50 p-4 text-sm"><strong>Current preview:</strong> {sample}</div>
-      {message && <p className="font-semibold text-green-700">{message}</p>}
-      {error && <p className="font-semibold text-red-700">{error}</p>}
-      <button onClick={save} disabled={saving} className="w-fit rounded-full bg-hgnNavy px-6 py-3 font-bold text-white disabled:opacity-50">{saving ? "Saving..." : "Save publishing settings"}</button>
+      {message && <p role="status" className="font-semibold text-green-700">{message}</p>}
+      {error && <p role="alert" className="font-semibold text-red-700">{error}</p>}
+      <button onClick={save} disabled={saving || !loaded} className="w-fit rounded-full bg-hgnNavy px-6 py-3 font-bold text-white disabled:opacity-50">{saving ? "Saving..." : "Save publishing settings"}</button>
     </section>
   </main>;
 }
