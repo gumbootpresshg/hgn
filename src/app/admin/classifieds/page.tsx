@@ -38,6 +38,7 @@ export default function AdminClassifiedsPage() {
   const [items, setItems] = useState<Classified[]>([])
   const [loading, setLoading] = useState(true)
   const [working, setWorking] = useState("")
+  const [workingAction, setWorkingAction] = useState("")
   const [filter, setFilter] = useState<Filter>("pending")
   const [message, setMessage] = useState("")
   const [messageTone, setMessageTone] = useState<"success" | "error">("success")
@@ -67,8 +68,11 @@ export default function AdminClassifiedsPage() {
   const visibleItems = useMemo(() => filter === "all" ? items : items.filter((item) => statusGroup(item.status) === filter), [filter, items])
 
   async function updateStatus(item: Classified, status: "approved" | "pending" | "rejected") {
+    if (working) return
     setWorking(item.id)
+    setWorkingAction(status)
     setMessage("")
+    try {
     const { data, error } = await supabase
       .from("classifieds")
       .update({ status, updated_at: new Date().toISOString() })
@@ -84,13 +88,17 @@ export default function AdminClassifiedsPage() {
       setMessageTone("success")
       setMessage(status === "approved" ? `Approved: “${item.title || "Untitled listing"}” is now live and has moved to Approved.` : status === "pending" ? `Returned “${item.title || "Untitled listing"}” to the pending queue.` : `Rejected “${item.title || "Untitled listing"}”.`)
     }
-    setWorking("")
+    } catch { setMessageTone("error"); setMessage("The listing update could not be confirmed. Refresh and check its status before trying again.") }
+    finally { setWorking(""); setWorkingAction("") }
   }
 
   async function deleteItem(item: Classified) {
+    if (working) return
     if (!window.confirm(`Delete “${item.title || "this classified"}”? This cannot be undone.`)) return
     setWorking(item.id)
+    setWorkingAction("delete")
     setMessage("")
+    try {
     const { error } = await supabase.from("classifieds").delete().eq("id", item.id)
     if (error) {
       setMessageTone("error")
@@ -100,7 +108,8 @@ export default function AdminClassifiedsPage() {
       setMessageTone("success")
       setMessage("Listing deleted.")
     }
-    setWorking("")
+    } catch { setMessageTone("error"); setMessage("Deletion could not be confirmed. Refresh the list before trying again.") }
+    finally { setWorking(""); setWorkingAction("") }
   }
 
   return (
@@ -113,7 +122,7 @@ export default function AdminClassifiedsPage() {
           <button onClick={() => void load()} className="rounded-full bg-slate-950 px-5 py-2 text-sm font-semibold text-white">Refresh</button>
           <Link href="/admin/classifieds/settings" className="rounded-full bg-slate-100 px-5 py-2 text-sm font-semibold text-slate-700">Manage towns/categories</Link>
         </div>
-        {message ? <p className={`mt-4 rounded-2xl border p-4 text-sm font-semibold ${messageTone === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-rose-200 bg-rose-50 text-rose-900"}`}>{message}</p> : null}
+        {message ? <p role="status" aria-live="polite" className={`mt-4 rounded-2xl border p-4 text-sm font-semibold ${messageTone === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-rose-200 bg-rose-50 text-rose-900"}`}>{message}</p> : null}
       </section>
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -149,10 +158,10 @@ export default function AdminClassifiedsPage() {
                 {item.review_reason ? <p className="mt-2 text-sm font-bold text-amber-800">Review reason: {item.review_reason}</p> : null}
                 <div className="mt-5 flex flex-wrap gap-2">
                   <Link href={`/admin/classifieds/${item.id}`} className="rounded-full bg-slate-800 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white">Open / edit</Link>
-                  {group !== "approved" ? <button disabled={isWorking} onClick={() => void updateStatus(item, "approved")} className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">{isWorking ? "Saving…" : "Approve & post"}</button> : null}
-                  {group !== "pending" ? <button disabled={isWorking} onClick={() => void updateStatus(item, "pending")} className="rounded-full bg-slate-200 px-4 py-2 text-xs font-bold uppercase tracking-wide text-slate-700 disabled:opacity-50">Return to pending</button> : null}
-                  {group !== "rejected" ? <button disabled={isWorking} onClick={() => void updateStatus(item, "rejected")} className="rounded-full bg-amber-500 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">Reject</button> : null}
-                  <button disabled={isWorking} onClick={() => void deleteItem(item)} className="rounded-full bg-red-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">Delete</button>
+                  {group !== "approved" ? <button disabled={Boolean(working)} onClick={() => void updateStatus(item, "approved")} className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">{isWorking && workingAction === "approved" ? "Approving…" : "Approve & post"}</button> : null}
+                  {group !== "pending" ? <button disabled={Boolean(working)} onClick={() => void updateStatus(item, "pending")} className="rounded-full bg-slate-200 px-4 py-2 text-xs font-bold uppercase tracking-wide text-slate-700 disabled:opacity-50">{isWorking && workingAction === "pending" ? "Saving…" : "Return to pending"}</button> : null}
+                  {group !== "rejected" ? <button disabled={Boolean(working)} onClick={() => void updateStatus(item, "rejected")} className="rounded-full bg-amber-500 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">{isWorking && workingAction === "rejected" ? "Rejecting…" : "Reject"}</button> : null}
+                  <button disabled={Boolean(working)} onClick={() => void deleteItem(item)} className="rounded-full bg-red-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white disabled:opacity-50">{isWorking && workingAction === "delete" ? "Deleting…" : "Delete"}</button>
                 </div>
               </article>
             )
