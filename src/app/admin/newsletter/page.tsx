@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import NewsletterAdminNav from "@/components/NewsletterAdminNav";
@@ -19,9 +19,10 @@ export default function NewsletterAutomationPage() {
   const [selected, setSelected] = useState("");
   const [testEmail, setTestEmail] = useState("");
   const [storyIds, setStoryIds] = useState<string[]>([]);
+  const initialSettingsLoaded = useRef(false);
 
   async function call(path: string, body?: any, method = "POST") {
-    setBusy(true); setMessage("");
+    setBusy(true); if (method !== "GET") setMessage("");
     try {
       const response = await fetch(path, {
         method,
@@ -33,7 +34,7 @@ export default function NewsletterAutomationPage() {
       if (!response.ok) throw new Error(result.error || "Request failed");
       return result;
     } catch (error: any) {
-      setMessage(error.message);
+      setMessage(path === "/api/newsletters/send" ? `Send could not be confirmed: ${error.message || "connection error"}. Check the send history before trying again to avoid duplicate emails.` : error.message || "Request failed. Please try again.");
       throw error;
     } finally { setBusy(false); }
   }
@@ -43,7 +44,7 @@ export default function NewsletterAutomationPage() {
       const result = await call("/api/newsletters/settings", undefined, "GET");
       setData(result);
       setSelected((current) => current || result.editions?.[0]?.id || "");
-      setTestEmail(result.settings?.test_email || "");
+      if (!initialSettingsLoaded.current) { setTestEmail(result.settings?.test_email || ""); initialSettingsLoaded.current = true; }
     } catch {}
   }
 
@@ -102,7 +103,7 @@ export default function NewsletterAutomationPage() {
 
   return <main className="mx-auto max-w-7xl px-4 py-10">
     <header className="flex flex-col gap-5 border-b pb-6 lg:flex-row lg:items-end lg:justify-between"><div><p className="text-sm font-black uppercase tracking-widest text-hgnBlue">HGN Publisher</p><h1 className="mt-2 text-5xl font-black text-hgnNavy">Newsletter</h1><p className="mt-3 max-w-3xl text-slate-700">Build, inspect, test and send reader-first newsletters.</p><NewsletterAdminNav/></div><img src="/brand/hgn-news-seal.png" alt="Haida Gwaii News" className="h-32 w-32 object-contain" /></header>
-    {message && <div className="mt-6 rounded-xl border bg-slate-50 p-4 font-bold">{message}</div>}
+    {busy ? <div role="status" aria-live="polite" className="mt-6 rounded-xl border border-blue-200 bg-blue-50 p-4 font-bold">Working… Please wait before choosing another action.</div> : message && <div role="status" aria-live="polite" className="mt-6 rounded-xl border bg-slate-50 p-4 font-bold">{message}</div>}
     <section className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-5"><div className="hgn-card p-5"><div className="text-xs font-black uppercase text-slate-500">Active subscribers</div><div className="mt-2 text-4xl font-black">{data.subscribers}</div></div><div className="hgn-card p-5"><div className="text-xs font-black uppercase text-slate-500">Newsletter products</div><div className="mt-2 text-4xl font-black">{data.products?.length||0}</div></div><div className="hgn-card p-5"><div className="text-xs font-black uppercase text-slate-500">Ad inventory</div><div className="mt-2 text-4xl font-black">{data.ad_inventory?.length||0}</div></div><div className="hgn-card p-5"><div className="text-xs font-black uppercase text-slate-500">Latest tracked opens</div><div className="mt-2 text-4xl font-black">{data.metrics?.[0]?.open_count ?? "Not tracked"}</div></div><div className="hgn-card p-5"><div className="text-xs font-black uppercase text-slate-500">Last sent</div><div className="mt-2 text-xl font-black">{settings.last_sent_at ? new Date(settings.last_sent_at).toLocaleString() : "Never"}</div></div></section>
 
     <section className="mt-8 grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
