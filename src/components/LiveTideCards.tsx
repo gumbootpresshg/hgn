@@ -69,12 +69,12 @@ export default function LiveTideCards({ stationSlug, stationName }: { stationSlu
     <section className="space-y-4">
       <div className="grid gap-4 md:grid-cols-3">
         <TideCard
-          label="Next High Tide"
+          label="Estimated Next High"
           value={data?.nextHigh ? `${Number(data.nextHigh.heightMetres).toFixed(2)} m` : "Unavailable"}
           detail={data?.nextHigh?.localTime || "Official feed did not return a high tide estimate."}
         />
         <TideCard
-          label="Next Low Tide"
+          label="Estimated Next Low"
           value={data?.nextLow ? `${Number(data.nextLow.heightMetres).toFixed(2)} m` : "Unavailable"}
           detail={data?.nextLow?.localTime || "Official feed did not return a low tide estimate."}
         />
@@ -87,7 +87,7 @@ export default function LiveTideCards({ stationSlug, stationName }: { stationSlu
 
       {data?.upcoming && data.upcoming.length > 0 ? (
         <div className="rounded-3xl border bg-white p-5 shadow-sm">
-          <h3 className="text-xl font-black">Upcoming tide changes</h3>
+          <h3 className="text-xl font-black">Estimated upcoming tide changes</h3>
           <div className="mt-4 grid gap-2 md:grid-cols-2">
             {data.upcoming.map((item, index) => (
               <div key={`${item.type}-${item.localTime}-${index}`} className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3 text-sm">
@@ -109,7 +109,7 @@ export default function LiveTideCards({ stationSlug, stationName }: { stationSlu
       ) : null}
 
       <p className="text-xs leading-5 text-slate-500">
-        Tide predictions are pulled from the Canadian Hydrographic Service IWLS API and estimated from prediction points. Always verify with official tide tables before marine travel.
+        Approximate high and low times are calculated from hourly Canadian Hydrographic Service predictions, not exact high/low tables or live observations. They can differ from official tide times and heights. Always consult the official station table before marine travel.
         {data?.sourceUrl ? (
           <>
             {" "}

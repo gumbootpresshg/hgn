@@ -14,7 +14,7 @@ export default async function TideStationPage({ params }: { params: Promise<{ st
         <p className="text-sm font-semibold tracking-[0.18em] text-hgnBlue">Tide Station</p>
         <h1 className="mt-3 text-4xl font-black tracking-tight">{name}</h1>
         <p className="mt-3 text-slate-600">
-          Live high/low tide cards, wind map and official tide-table links for {name}.
+          Approximate high/low tides calculated from hourly predictions, a wind map and official tide-table links for {name}. Check official tables before marine travel.
         </p>
       </section>
 
@@ -27,7 +27,7 @@ export default async function TideStationPage({ params }: { params: Promise<{ st
         <div className="mt-4 grid gap-2 text-sm font-bold text-hgnBlue">
           {item ? <a href={item.officialUrl} target="_blank" rel="noreferrer">Official station page</a> : null}
           <a href="https://tides.gc.ca/en/stations" target="_blank" rel="noreferrer">Official Canadian tide stations</a>
-          <a href="https://weather.gc.ca/marine/" target="_blank" rel="noreferrer">Marine weather forecasts</a>
+          <a href="https://weather.gc.ca/marine/region_e.html?mapID=01" target="_blank" rel="noreferrer">North Coast marine weather forecasts</a>
           <a href="https://www.waterlevels.gc.ca/" target="_blank" rel="noreferrer">Water Levels Canada</a>
         </div>
       </section>

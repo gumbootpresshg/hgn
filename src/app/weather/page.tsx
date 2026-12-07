@@ -1,69 +1,25 @@
 import Link from "next/link"
-import { nonNewsPageMetadata } from "@/lib/page-metadata"
-export const metadata = nonNewsPageMetadata("Weather", "Weather, forecasts and conditions for Haida Gwaii.", "/weather")
 import WeatherEmbed from "@/components/WeatherEmbed"
+import WeatherObservations from "@/components/WeatherObservations"
+import { nonNewsPageMetadata } from "@/lib/page-metadata"
 import { tideStations, weatherLocations } from "@/lib/haida-weather-data"
 
-const main = weatherLocations.find((location) => location.slug === "skidegate") || weatherLocations[0]
+export const metadata = nonNewsPageMetadata("Weather", "Haida Gwaii forecasts, current conditions, tides and marine weather.", "/weather")
+export const dynamic = "force-dynamic"
 
 export default function WeatherPage() {
-  return (
-    <main className="mx-auto max-w-7xl space-y-8 px-6 py-8">
-      <section className="rounded-3xl border bg-white p-8 shadow-sm">
-        <p className="text-sm font-semibold tracking-[0.18em] text-hgnBlue">Weather</p>
-        <h1 className="mt-3 text-5xl font-black tracking-tight">Haida Gwaii Weather Desk</h1>
-        <p className="mt-4 max-w-3xl text-slate-600">
-          Forecasts, wind maps, marine weather, tide stations, power outages and emergency links for Haida Gwaii.
-        </p>
-      </section>
-
-      <WeatherEmbed title="Haida Gwaii Wind & Weather" lat={main.lat} lon={main.lon} />
-
-      <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {weatherLocations.map((location) => (
-          <Link key={location.slug} href={`/weather/${location.slug}`} className="rounded-3xl border bg-white p-6 shadow-sm hover:border-hgnBlue">
-            <p className="text-xs font-black uppercase tracking-[0.18em] text-hgnBlue">Local Forecast</p>
-            <h2 className="mt-2 text-2xl font-black">{location.name}</h2>
-            <p className="mt-3 text-sm leading-6 text-slate-600">
-              Forecast, wind map, marine links, tides and alerts for {location.name}.
-            </p>
-          </Link>
-        ))}
-      </section>
-
-      <section className="rounded-3xl border bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-black uppercase tracking-[0.18em] text-hgnBlue">Tide Desk</p>
-            <h2 className="text-3xl font-black">Local Tide Stations</h2>
-          </div>
-          <Link href="/weather/tides" className="text-sm font-bold text-hgnBlue">Open Tide Desk →</Link>
-        </div>
-        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {tideStations.map((station) => (
-            <Link key={station.slug} href={`/weather/tides/${station.slug}`} className="rounded-2xl border p-5 hover:border-hgnBlue">
-              <h3 className="text-xl font-black">{station.name}</h3>
-              <p className="mt-2 text-sm text-slate-600">{station.area}</p>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="grid gap-4 md:grid-cols-4">
-        <Quick href="/explore/live/power-outages" title="Power Outages" />
-        <Quick href="/weather/earthquakes" title="Earthquakes" />
-        <Quick href="/weather/tsunami-alerts" title="Tsunami Alerts" />
-        <Quick href="/explore/live" title="Live Utilities" />
-      </section>
-    </main>
-  )
+  const main = weatherLocations.find(location => location.slug === "skidegate") || weatherLocations[0]
+  return <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
+    <header className="border-b-4 border-double border-slate-900 pb-6"><p className="text-xs font-black uppercase tracking-[.22em] text-hgnRed">Haida Gwaii News · Weather</p><h1 className="mt-2 font-serif text-4xl font-bold tracking-tight sm:text-6xl">Island Weather Desk</h1><p className="mt-3 max-w-3xl text-base leading-7 text-slate-600">Your daily starting point for island conditions, community forecasts, tides and marine weather.</p><nav aria-label="Weather page sections" className="mt-5 flex flex-wrap gap-2 text-sm font-bold">{[["#conditions", "Conditions"], ["#forecasts", "Forecasts"], ["#tides", "Tides"], ["#marine", "Marine"], ["#weather-map", "Wind map"], ["#travel", "Travel & safety"]].map(([href,label]) => <a key={href} href={href} className="rounded-full border border-stone-300 px-4 py-2 hover:border-slate-900">{label}</a>)}</nav></header>
+    <div id="conditions"><WeatherObservations /></div>
+    <section id="forecasts" className="border-t-2 border-slate-900 pt-5"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-[.16em] text-hgnRed">Plan your day</p><h2 className="mt-1 font-serif text-3xl font-bold">Community forecasts</h2></div><p className="max-w-md text-sm text-stone-600">Official forecasts may cover a wider area; conditions can differ along the coast.</p></div><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{weatherLocations.map(location => <Link key={location.slug} href={`/weather/${location.slug}`} className="rounded-xl border border-stone-200 bg-white p-4 hover:border-slate-700"><h3 className="font-serif text-xl font-bold">{location.name}</h3><p className="mt-1 text-sm text-stone-600">{location.forecastName} forecast</p><span className="mt-3 inline-block text-xs font-black uppercase tracking-wide text-hgnRed">Open weather page →</span></Link>)}</div></section>
+    <section id="tides" className="rounded-2xl bg-slate-950 p-5 text-white sm:p-7"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-[.16em] text-amber-300">Canadian Hydrographic Service</p><h2 className="mt-1 font-serif text-3xl font-bold">Tides around the islands</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Choose a station for tide estimates and official tables. Tide times and heights vary by location.</p></div><Link href="/weather/tides" className="text-sm font-bold underline underline-offset-4">Open tide desk →</Link></div><div className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{tideStations.map(station => <Link key={station.slug} href={`/weather/tides/${station.slug}`} className="rounded-lg border border-slate-700 p-3 hover:border-white"><span className="font-bold">{station.name}</span><span className="mt-1 block text-xs text-slate-300">{station.area} →</span></Link>)}</div><p className="mt-4 text-xs leading-5 text-slate-300">Site high/low cards are approximate, derived from hourly predictions—not observations. Consult official tide tables before marine travel.</p></section>
+    <section id="marine" className="border-t-2 border-slate-900 pt-5"><p className="text-xs font-black uppercase tracking-[.16em] text-hgnRed">On the water</p><h2 className="mt-1 font-serif text-3xl font-bold">Marine weather</h2><p className="mt-2 text-sm leading-6 text-stone-600">Conditions differ across Hecate Strait, Dixon Entrance and the west coast. Check the forecast and warnings for your exact marine area before leaving.</p><div className="mt-4 grid gap-3 sm:grid-cols-3"><External href="https://weather.gc.ca/marine/forecast_e.html?mapID=01&siteID=06201" title="Northern Hecate Strait" /><External href="https://weather.gc.ca/marine/forecast_e.html?mapID=01&siteID=03300" title="Dixon Entrance East" /><External href="https://weather.gc.ca/marine/forecast_e.html?mapID=01&siteID=15201" title="West Coast Haida Gwaii North" /></div><a className="mt-4 inline-block text-sm font-bold text-hgnRed underline" href="https://weather.gc.ca/marine/region_e.html?mapID=01" target="_blank" rel="noreferrer">All North Coast marine areas and warnings ↗</a></section>
+    <div id="weather-map"><WeatherEmbed title="Haida Gwaii Wind & Weather" lat={main.lat} lon={main.lon} /></div>
+    <section id="travel" className="border-t-2 border-slate-900 pt-5"><h2 className="font-serif text-3xl font-bold">Travel & safety</h2><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><External href="https://www.bchydro.com/power-outages/app/outage-map.html" title="BC Hydro outages" /><External href="https://www.drivebc.ca/" title="DriveBC road conditions" /><Link href="/weather/earthquakes" className="rounded-xl border p-4 font-bold hover:border-slate-700">Earthquakes →</Link><Link href="/weather/tsunami-alerts" className="rounded-xl border p-4 font-bold hover:border-slate-700">Tsunami information →</Link></div><p className="mt-4 text-xs leading-5 text-stone-600">For emergencies, follow official warnings and instructions. A map or a missing alert on this page does not confirm that conditions are safe.</p></section>
+  </main>
 }
 
-function Quick({ href, title }: { href: string; title: string }) {
-  return (
-    <Link href={href} className="rounded-3xl border bg-slate-950 p-5 text-white shadow-sm hover:border-hgnBlue">
-      <h2 className="text-xl font-black">{title}</h2>
-      <p className="mt-2 text-sm text-slate-300">Open desk →</p>
-    </Link>
-  )
+function External({ href, title }: { href: string; title: string }) {
+  return <a href={href} target="_blank" rel="noreferrer" className="rounded-xl border border-stone-200 bg-white p-4 font-bold hover:border-slate-700">{title} <span aria-hidden="true">↗</span><span className="sr-only"> (opens an external site)</span></a>
 }

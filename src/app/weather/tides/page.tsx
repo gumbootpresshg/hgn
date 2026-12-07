@@ -10,7 +10,7 @@ export default function TidesPage() {
         <p className="text-sm font-semibold tracking-[0.18em] text-hgnBlue">Marine Desk</p>
         <h1 className="mt-3 text-5xl font-black tracking-tight">Haida Gwaii Tide Desk</h1>
         <p className="mt-3 max-w-3xl text-slate-600">
-          Live high/low tide cards using Canadian Hydrographic Service prediction data, plus official station links.
+          Approximate high/low tide cards calculated from hourly Canadian Hydrographic Service predictions, plus official station tables. Check official tables before marine travel.
         </p>
       </section>
 
