@@ -3,6 +3,7 @@ import { pageMetadata } from "@/lib/page-metadata"
 export const metadata = pageMetadata("Letters to the Editor", "Letters and reader viewpoints from Haida Gwaii.", "/letters")
 import { supabase } from "@/lib/supabase"
 import { cleanImportedHtml } from "@/lib/clean-html"
+import { fetchPublicLetters } from "@/lib/public-letters"
 
 export const revalidate = 0
 
@@ -39,13 +40,7 @@ type ArticleLetter = {
 }
 
 export default async function LettersPage() {
-  const lettersRes = await supabase
-    .from("letters_to_editor")
-    .select("id,name,community,location,subject,message,body,letter,edited_subject,edited_body,status,published_at,created_at,source")
-    .in("status", ["approved", "published", "public", "active", "live"])
-    .order("published_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false })
-    .limit(100)
+  const lettersRes = await fetchPublicLetters(100)
 
   const articleLettersRes = await supabase
     .from("articles")

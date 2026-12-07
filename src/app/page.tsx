@@ -6,6 +6,7 @@ import AdSlot from "@/components/AdSlot"
 import Link from "next/link"
 import Image from "next/image"
 import { supabase } from "@/lib/supabase"
+import { fetchPublicLetters } from "@/lib/public-letters"
 import { serviceClient } from "@/lib/newsletters/server"
 import { smartExcerpt } from "@/lib/text"
 import { isColumn, isEditorial, isLetter, isLocalNews, isOpinion, isSports, sortArticlesNewest } from "@/lib/article-routing"
@@ -177,7 +178,7 @@ export default async function Home() {
     supabase.from("articles").select("*").eq("status", "published").eq("front_page_main", true).order("published_at", { ascending: false }).limit(1),
     supabase.from("articles").select("*").eq("status", "published").eq("featured", true).order("published_at", { ascending: false }).limit(8),
     supabase.from("articles").select("*").eq("status", "published").order("published_at", { ascending: false }).limit(80),
-    supabase.from("letters_to_editor").select("id,name,subject,edited_subject,message,body,letter,edited_body,published_at,created_at,status").in("status", ["approved", "published", "public", "active", "live"]).order("published_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(2),
+    fetchPublicLetters(2),
   ])
 
   const settings = (frontPageSettings || null) as FrontPageSettings | null
