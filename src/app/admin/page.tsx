@@ -15,9 +15,10 @@ export default function AdminDashboardPage() {
   const [query, setQuery] = useState("")
   const [showAll, setShowAll] = useState(false)
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set())
-  const [incoming, setIncoming] = useState({ unread: 0, submissions: null as number | null, members: null as number | null, subscribers: 0 })
+  const [incoming, setIncoming] = useState({ unread: 0, submissions: null as number | null, members: null as number | null, subscribers: null as number | null })
   const [latestSignups, setLatestSignups] = useState<{ members: SignupPreview[]; subscribers: SignupPreview[] }>({ members: [], subscribers: [] })
   const [accountStatus, setAccountStatus] = useState("Loading reader accounts…")
+  const [subscriberStatus, setSubscriberStatus] = useState("Loading newsletter signups…")
   const [marketplacePending, setMarketplacePending] = useState<number | null>(null)
 
   useEffect(() => {
@@ -50,18 +51,34 @@ export default function AdminDashboardPage() {
     let active = true
     void (async () => {
       const since = new Date(Date.now() - NEW_WINDOW_MS).toISOString()
-      const [contacts, subscribers, latestSubscribers] = await Promise.all([
-        supabase.from("submission_inbox").select("id", { count: "exact", head: true }).eq("submission_type", "contact_message").is("archived_at", null).is("read_at", null).gte("created_at", since),
-        supabase.from("subscribers").select("id", { count: "exact", head: true }),
-        supabase.from("subscribers").select("id,name,email,created_at").order("created_at", { ascending: false }).limit(5),
-      ])
+      const contacts = await supabase.from("submission_inbox").select("id", { count: "exact", head: true }).eq("submission_type", "contact_message").is("archived_at", null).is("read_at", null).gte("created_at", since)
       if (active) setIncoming(previous => ({
         unread: contacts.count || 0,
         submissions: previous.submissions,
         members: previous.members,
-        subscribers: subscribers.count || 0,
+        subscribers: previous.subscribers,
       }))
-      if (active) setLatestSignups(previous => ({ ...previous, subscribers: (latestSubscribers.data || []) as SignupPreview[] }))
+    })()
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    void (async () => {
+      try {
+        const { data } = await supabase.auth.getSession()
+        if (!data.session?.access_token) throw new Error("Sign in to view newsletter signups.")
+        const response = await fetch("/api/admin/subscriber-summary", { headers: { Authorization: `Bearer ${data.session.access_token}` }, cache: "no-store" })
+        const result = await response.json().catch(() => ({}))
+        if (!response.ok || typeof result.total !== "number" || !Array.isArray(result.subscribers)) throw new Error(result.error || "Newsletter signups could not be loaded.")
+        if (active) {
+          setIncoming(previous => ({ ...previous, subscribers: result.total }))
+          setLatestSignups(previous => ({ ...previous, subscribers: result.subscribers as SignupPreview[] }))
+          setSubscriberStatus("No newsletter signups yet.")
+        }
+      } catch (error: any) {
+        if (active) setSubscriberStatus(error.message || "Newsletter signups could not be loaded.")
+      }
     })()
     return () => { active = false }
   }, [])
@@ -171,14 +188,14 @@ export default function AdminDashboardPage() {
       </Link>
       <Link href="/admin/subscribers" className="rounded-2xl border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-hgnBlue hover:shadow-md">
         <p className="text-xs font-black uppercase tracking-[.18em] text-hgnBlue">All newsletter signups</p>
-        <div className="mt-2 flex items-end justify-between gap-4"><h2 className="font-serif text-3xl font-bold">Newsletter signups</h2><strong className="text-4xl">{incoming.subscribers}</strong></div>
+        <div className="mt-2 flex items-end justify-between gap-4"><h2 className="font-serif text-3xl font-bold">Newsletter signups</h2><strong className="text-4xl">{incoming.subscribers === null ? "—" : incoming.subscribers}</strong></div>
         <p className="mt-2 text-sm text-slate-600">Every signup, including unsubscribed readers and welcome status.</p>
       </Link>
     </section>
 
     <section className="grid gap-4 lg:grid-cols-2">
       <SignupPanel title="Latest reader accounts" href="/admin/reader-accounts" empty={accountStatus} rows={latestSignups.members} />
-      <SignupPanel title="Latest newsletter signups" href="/admin/subscribers" empty="No newsletter signups yet." rows={latestSignups.subscribers} />
+      <SignupPanel title="Latest newsletter signups" href="/admin/subscribers" empty={subscriberStatus} rows={latestSignups.subscribers} />
     </section>
 
     <section>
